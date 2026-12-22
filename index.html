@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ByteSync — Listen Together &amp; Max-Quality P2P File Share</title>
+  <title>ByteSync — Listen Together & Max-Quality P2P File Share</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
   <style>
     :root {
@@ -410,6 +410,9 @@
       position: fixed;
       bottom: 20px;
       right: 20px;
+      left: 20px;
+      max-width: 440px;
+      margin-left: auto;
       background: var(--surface-strong);
       border: 1px solid var(--border);
       padding: 10px 16px;
@@ -430,7 +433,7 @@
     <header>
       <div class="brand">
         <h1>Byte<span>Sync</span></h1>
-        <p>Listen to music in sync &amp; share full-quality photos, videos, and large files P2P</p>
+        <p>Listen to music in sync & share full-quality photos, videos, and large files P2P</p>
       </div>
       <div class="pill">
         <span id="statusDot" class="dot"></span>
@@ -455,7 +458,7 @@
           <p>Enter a 6-character room code to listen in sync and send or receive full-quality files.</p>
           <div class="row">
             <input id="joinCodeInput" class="code-input" type="text" maxlength="6" placeholder="ROOM CODE" />
-            <button id="joinBtn" class="cyan" type="button">Join &amp; Sync</button>
+            <button id="joinBtn" class="cyan" type="button">Join & Sync</button>
           </div>
         </div>
       </div>
@@ -507,7 +510,7 @@
 
               <div id="unlockBanner" class="unlock-banner hidden">
                 <span>Browser paused autoplay — tap once to sync audio.</span>
-                <button id="unlockBtn" type="button">Unmute &amp; Sync</button>
+                <button id="unlockBtn" type="button">Unmute & Sync</button>
               </div>
 
               <div>
@@ -555,7 +558,7 @@
           <div id="filesPanel" class="hidden" style="display:flex;flex-direction:column;gap:16px">
             <div class="card">
               <div class="card-title">
-                <span>Share Photos, Videos &amp; Any Large File (Lossless)</span>
+                <span>Share Photos, Videos & Any Large File (Lossless)</span>
                 <span id="filesCountLabel">0 shared</span>
               </div>
               <div id="fileDropzone" class="dropzone">
@@ -605,16 +608,18 @@
     const PEER_PREFIX = "bytesync-full-v2-";
     const AUDIO_CHUNK_SIZE = 24 * 1024;
     const AUDIO_MAX_BUFFERED = 128 * 1024;
-    const FILE_HIGH_WATER = 1024 * 1024; // 1 MB backpressure high mark
-    const FILE_LOW_WATER = 256 * 1024;   // 256 KB resume threshold
-    const DIRECT_DISK_THRESHOLD = 150 * 1024 * 1024; // 150 MB -> prompt Save to Disk on supported desktop browsers
+    const FILE_HIGH_WATER = 1024 * 1024;
+    const FILE_LOW_WATER = 256 * 1024;
+    const DIRECT_DISK_THRESHOLD = 150 * 1024 * 1024;
     const PLAY_LEAD_MS = 220;
 
-    // Add free TURN credentials here if friends on strict campus/mobile NATs cannot pair
-    const ICE_SERVERS = [
+    // Paste your Metered TURN credentials URL below to fix mobile/strict NAT connections
+    const METERED_TURN_URL = "https://fahim.metered.live/api/v1/turn/credentials?apiKey=YOUR_API_KEY";
+
+    const BASE_ICE_SERVERS = [
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun1.l.google.com:19302" },
-      { urls: "stun:stun2.l.google.com:19302" }
+      { urls: "stun:stun.cloudflare.com:3478" }
     ];
 
     const el = {
@@ -679,12 +684,10 @@
     let hostConn = null;
     let activeTab = "music";
 
-    // Host peers map: peerId -> { conn, name, queue: [], sending: false }
     const peers = new Map();
     let listenerAudioQueue = [];
     let listenerAudioSending = false;
 
-    // Music state
     let playlist = [];
     const tracks = new Map();
     const incomingAudio = new Map();
@@ -696,11 +699,9 @@
       anchorPosition: 0
     };
 
-    // Max-Quality File Share state (pull-based direct P2P)
-    let sharedFiles = []; // [{ id, name, size, mime, senderName, ownerPeerId, thumb }]
-    const localSharedFiles = new Map(); // id -> native File handle (zero RAM)
+    let sharedFiles = [];
+    const localSharedFiles = new Map();
 
-    // Clock sync & Wake Lock
     let clockOffset = 0;
     let bestRtt = Infinity;
     let pingTimer = null;
@@ -714,12 +715,17 @@
       el.toast.textContent = msg;
       el.toast.classList.add("show");
       clearTimeout(toast._t);
-      toast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
+      toast._t = setTimeout(() => el.toast.classList.remove("show"), 3200);
     }
 
     function setStatus(kind, text) {
       el.statusDot.className = "dot " + kind;
       el.statusText.textContent = text;
+    }
+
+    function setLobbyBusy(busy) {
+      el.createBtn.disabled = busy;
+      el.joinBtn.disabled = busy;
     }
 
     function generateCode() {
@@ -764,6 +770,64 @@
       el.audio.volume = parseFloat(el.volumeBar.value);
     }
 
+    function copyTextSafe(text, okMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => toast(okMsg))
+          .catch(() => fallbackCopy(text, okMsg));
+      } else {
+        fallbackCopy(text, okMsg);
+      }
+    }
+
+    function fallbackCopy(text, okMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand("copy");
+        toast(okMsg);
+      } catch (_) {
+        toast("Copy manually: " + text);
+      }
+      ta.remove();
+    }
+
+    // ---------------- ICE / TURN + SIGNALING RECONNECT ----------------
+
+    function hasValidTurnUrl() {
+      return Boolean(METERED_TURN_URL) && !METERED_TURN_URL.includes("YOUR_API_KEY") && !METERED_TURN_URL.includes("YOUR_APP");
+    }
+
+    async function resolveIceServers() {
+      if (!hasValidTurnUrl()) return BASE_ICE_SERVERS;
+      try {
+        const res = await fetch(METERED_TURN_URL);
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        const turnServers = await res.json();
+        if (Array.isArray(turnServers) && turnServers.length > 0) {
+          return [...BASE_ICE_SERVERS, ...turnServers];
+        }
+      } catch (e) {
+        console.warn("TURN fetch failed, falling back to STUN:", e);
+      }
+      return BASE_ICE_SERVERS;
+    }
+
+    function wirePeerAutoReconnect(p) {
+      p.on("disconnected", () => {
+        if (!p.destroyed) {
+          setStatus("syncing", "Reconnecting signaling...");
+          setTimeout(() => {
+            if (!p.destroyed && p.disconnected) p.reconnect();
+          }, 800);
+        }
+      });
+    }
+
     // ---------------- WAKE LOCK ----------------
 
     async function applyWakeLock(enable) {
@@ -794,7 +858,7 @@
       }
     }
 
-    // ---------------- MEDIA SESSION (BACKGROUND & LOCK SCREEN) ----------------
+    // ---------------- MEDIA SESSION ----------------
 
     function setupMediaSessionHandlers() {
       if (!("mediaSession" in navigator)) return;
@@ -819,9 +883,7 @@
       safeSet("previoustrack", () => { if (isHost) stepTrackHost(-1); });
       safeSet("nexttrack", () => { if (isHost) stepTrackHost(1); });
       safeSet("seekto", (details) => {
-        if (isHost && details && typeof details.seekTime === "number") {
-          seekHost(details.seekTime);
-        }
+        if (isHost && details && typeof details.seekTime === "number") seekHost(details.seekTime);
       });
     }
 
@@ -899,13 +961,11 @@
       peer.on("connection", (conn) => {
         const kind = conn.metadata && conn.metadata.kind;
 
-        // Direct P2P raw file pull (works for BOTH Host and Listeners)
         if (kind === "file-pull") {
           handleIncomingFilePull(conn);
           return;
         }
 
-        // Room connection (Host only)
         if (!isHost) {
           conn.close();
           return;
@@ -921,7 +981,6 @@
           const p = peers.get(conn.peer);
           if (p) {
             peers.delete(conn.peer);
-            // Remove files owned by disconnected peer
             const before = sharedFiles.length;
             sharedFiles = sharedFiles.filter((f) => f.ownerPeerId !== conn.peer);
             if (sharedFiles.length !== before) {
@@ -936,23 +995,33 @@
       });
     }
 
-    function startHost() {
+    async function startHost() {
       unlockAudioGesture();
+      setLobbyBusy(true);
+      if (peer && !peer.destroyed) peer.destroy();
+
       myName = el.nameInput.value.trim() || "Host";
       isHost = true;
       roomCode = generateCode();
       setStatus("syncing", "Creating room...");
 
+      const iceServers = await resolveIceServers();
       peer = new Peer(PEER_PREFIX + roomCode.toLowerCase(), {
-        config: { iceServers: ICE_SERVERS }
+        config: { iceServers, iceCandidatePoolSize: 4 }
       });
 
+      wirePeerAutoReconnect(peer);
+
+      let initialized = false;
       peer.on("open", () => {
-        enterRoomUI();
-        updateMembersList();
-        renderSharedFiles();
+        if (!initialized) {
+          initialized = true;
+          enterRoomUI();
+          updateMembersList();
+          renderSharedFiles();
+          toast("Room ready — keep this tab open while friends join!");
+        }
         setStatus("live", "Hosting Room " + roomCode);
-        toast("Room ready — share the invite link!");
       });
 
       attachIncomingPeerHandler();
@@ -963,26 +1032,42 @@
           startHost();
           return;
         }
+        setLobbyBusy(false);
         setStatus("err", "Error: " + err.type);
         toast("Peer error: " + err.type);
       });
     }
 
-    function joinRoom(code) {
+    async function joinRoom(code) {
       const clean = code.trim().toUpperCase();
       if (clean.length !== 6) {
         toast("Enter a valid 6-character room code.");
         return;
       }
+
       unlockAudioGesture();
+      setLobbyBusy(true);
+      if (peer && !peer.destroyed) peer.destroy();
+
       myName = el.nameInput.value.trim() || "Listener";
       isHost = false;
       roomCode = clean;
       setStatus("syncing", "Connecting to " + clean + "...");
 
-      peer = new Peer(undefined, { config: { iceServers: ICE_SERVERS } });
+      const iceServers = await resolveIceServers();
+      peer = new Peer(undefined, {
+        config: { iceServers, iceCandidatePoolSize: 4 }
+      });
 
+      wirePeerAutoReconnect(peer);
+
+      let initialized = false;
       peer.on("open", () => {
+        if (initialized) {
+          if (hostConn && hostConn.open) setStatus("live", "Connected to " + roomCode);
+          return;
+        }
+        initialized = true;
         attachIncomingPeerHandler();
 
         hostConn = peer.connect(PEER_PREFIX + clean.toLowerCase(), {
@@ -991,7 +1076,22 @@
           metadata: { kind: "room" }
         });
 
+        let opened = false;
+        const failTimer = setTimeout(() => {
+          if (!opened) {
+            setLobbyBusy(false);
+            setStatus("err", "Connection timed out");
+            toast(
+              hasValidTurnUrl()
+                ? "Host tab may be closed or asleep — ask host to keep it open."
+                : "Network blocked direct P2P — add your Metered TURN API key in index.html."
+            );
+          }
+        }, 12000);
+
         hostConn.on("open", () => {
+          opened = true;
+          clearTimeout(failTimer);
           enterRoomUI();
           setStatus("live", "Connected to " + roomCode);
           hostConn.send({ type: "hello", name: myName });
@@ -1003,15 +1103,23 @@
         hostConn.on("data", handleListenerData);
 
         hostConn.on("close", () => {
+          clearTimeout(failTimer);
+          setLobbyBusy(false);
           setStatus("err", "Host disconnected");
           el.audio.pause();
           toast("Host closed the room.");
         });
 
-        hostConn.on("error", (err) => toast("Connection error: " + err.message));
+        hostConn.on("error", (err) => {
+          clearTimeout(failTimer);
+          setLobbyBusy(false);
+          setStatus("err", "Negotiation failed");
+          toast("NAT blocked P2P or host tab is asleep: " + err.message);
+        });
       });
 
       peer.on("error", (err) => {
+        setLobbyBusy(false);
         setStatus("err", "Error: " + err.type);
         toast("Could not reach room: " + err.type);
       });
@@ -1033,9 +1141,7 @@
     function startClockSync() {
       bestRtt = Infinity;
       const sendPing = () => {
-        if (hostConn && hostConn.open) {
-          hostConn.send({ type: "ping", t0: Date.now() });
-        }
+        if (hostConn && hostConn.open) hostConn.send({ type: "ping", t0: Date.now() });
       };
       sendPing();
       setTimeout(sendPing, 350);
@@ -1073,9 +1179,7 @@
 
     function broadcast(msg, excludePeerId = null) {
       for (const [pid, p] of peers.entries()) {
-        if (pid !== excludePeerId && p.conn.open) {
-          p.conn.send(msg);
-        }
+        if (pid !== excludePeerId && p.conn.open) p.conn.send(msg);
       }
     }
 
@@ -1144,7 +1248,6 @@
         return;
       }
 
-      // Music sync track relay
       if (msg.type === "track-start") {
         incomingAudio.set(msg.meta.id, { meta: msg.meta, chunks: [], received: 0, fromPeer: conn.peer });
         ensurePlaylistMeta(msg.meta);
@@ -1274,14 +1377,13 @@
       if (mime.startsWith("video/")) return "VID";
       if (mime.startsWith("image/")) return "IMG";
       if (mime.startsWith("audio/")) return "AUD";
-      const ext = name.includes(".") ? name.split(".").pop().toUpperCase().slice(0, 4) : "FILE";
-      return ext;
+      return name.includes(".") ? name.split(".").pop().toUpperCase().slice(0, 4) : "FILE";
     }
 
     async function shareAnyFiles(fileList) {
       for (const file of fileList) {
         const id = crypto.randomUUID();
-        localSharedFiles.set(id, file); // Keeps native disk reference, zero RAM used
+        localSharedFiles.set(id, file);
         const thumb = await createThumbnail(file);
         const meta = {
           id,
@@ -1344,7 +1446,6 @@
       return { subEl, fill, cancelBtn, item };
     }
 
-    // Sender side: stream file lazily from disk over raw WebRTC channel with bufferedAmountLowThreshold
     function handleIncomingFilePull(conn) {
       const fileId = conn.metadata && conn.metadata.fileId;
       const file = localSharedFiles.get(fileId);
@@ -1364,7 +1465,6 @@
       conn.on("open", async () => {
         const dc = conn.dataChannel;
         const maxMsg = conn.peerConnection && conn.peerConnection.sctp && conn.peerConnection.sctp.maxMessageSize;
-        // 60 KB chunks when SCTP supports >= 64 KB, else universally safe 16 KB baseline
         const chunkSize = (maxMsg && maxMsg >= 65536) ? 60 * 1024 : 16 * 1024;
         if (dc) dc.bufferedAmountLowThreshold = FILE_LOW_WATER;
 
@@ -1418,9 +1518,7 @@
       });
     }
 
-    // Receiver side: pull file directly from owner peer; stream to disk if supported & large
     async function downloadSharedFile(meta, forceDisk = false) {
-      // Local file shortcut
       if (meta.ownerPeerId === peer.id && localSharedFiles.has(meta.id)) {
         const f = localSharedFiles.get(meta.id);
         const url = URL.createObjectURL(f);
@@ -1448,7 +1546,7 @@
           writable = await handle.createWritable();
         } catch (err) {
           if (err.name === "AbortError") return;
-          writable = null; // Fallback to Blob if picker denied
+          writable = null;
         }
       }
 
@@ -2054,15 +2152,10 @@
     el.tabFilesBtn.onclick = () => switchTab("files");
     el.miniActionBtn.onclick = () => switchTab("music");
 
-    el.copyCodeBtn.onclick = () => {
-      navigator.clipboard.writeText(roomCode);
-      toast("Copied room code: " + roomCode);
-    };
-
+    el.copyCodeBtn.onclick = () => copyTextSafe(roomCode, "Copied room code: " + roomCode);
     el.copyInviteBtn.onclick = () => {
       const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
-      navigator.clipboard.writeText(url);
-      toast("Invite link copied!");
+      copyTextSafe(url, "Invite link copied!");
     };
 
     el.leaveBtn.onclick = leaveRoom;
@@ -2133,10 +2226,10 @@
       }
     });
 
-    // Re-sync & re-acquire Wake Lock whenever returning from background/lock screen
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible") {
         if (wantWakeLock) applyWakeLock(true);
+        if (peer && peer.disconnected && !peer.destroyed) peer.reconnect();
         if (!isHost && hostConn && hostConn.open) {
           hostConn.send({ type: "ping", t0: Date.now() });
           if (playbackState.isPlaying) applyPlaybackState();
@@ -2144,7 +2237,6 @@
       }
     });
 
-    // Dropzones
     function wireDropzone(zone, input, handler) {
       zone.onclick = () => input.click();
       input.onchange = (e) => {
