@@ -1,0 +1,1526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BeatSync — Listen Together P2P</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #07080d;
+      --surface: rgba(18, 20, 30, 0.76);
+      --surface-strong: rgba(24, 27, 40, 0.92);
+      --border: rgba(255, 255, 255, 0.09);
+      --crimson: #e11d48;
+      --crimson-glow: rgba(225, 29, 72, 0.28);
+      --cyan: #22d3ee;
+      --success: #22c55e;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 15% 10%, rgba(225, 29, 72, 0.14), transparent 42%),
+        radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.12), transparent 40%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 22px 16px 48px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 920px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      font-size: 1.7rem;
+      letter-spacing: -0.03em;
+    }
+
+    .brand span { color: var(--crimson); }
+
+    .brand p {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 2px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 0.84rem;
+      font-weight: 600;
+      backdrop-filter: blur(14px);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #f59e0b;
+    }
+
+    .dot.live { background: var(--success); box-shadow: 0 0 10px var(--success); }
+    .dot.syncing { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
+    .dot.err { background: var(--crimson); }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      backdrop-filter: blur(16px);
+    }
+
+    .card-title {
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .hidden { display: none !important; }
+
+    /* Lobby */
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    @media (max-width: 680px) {
+      .lobby-grid, .room-grid { grid-template-columns: 1fr !important; }
+    }
+
+    .subcard {
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .subcard h3 { font-size: 1.05rem; }
+    .subcard p { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+
+    input[type="text"] {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.42);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 13px;
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+
+    input[type="text"]:focus {
+      border-color: var(--crimson);
+      box-shadow: 0 0 0 3px var(--crimson-glow);
+    }
+
+    .code-input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      text-transform: uppercase;
+      letter-spacing: 0.16em;
+      font-weight: 700;
+    }
+
+    button {
+      background: var(--crimson);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: opacity 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+
+    button:hover { opacity: 0.9; }
+    button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    button.secondary {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    button.cyan {
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      color: var(--cyan);
+    }
+
+    .row { display: flex; gap: 8px; align-items: center; }
+
+    /* Room Layout */
+    .room-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .room-code-display {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.15em;
+      color: var(--cyan);
+    }
+
+    .room-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 18px;
+    }
+
+    /* Player */
+    .now-playing {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .track-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      word-break: break-word;
+    }
+
+    .track-sub {
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .seek-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--crimson);
+      cursor: pointer;
+    }
+
+    input[type="range"]:disabled {
+      cursor: default;
+      opacity: 0.7;
+    }
+
+    .time-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .controls {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 135px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .unlock-banner {
+      background: rgba(225, 29, 72, 0.16);
+      border: 1px solid rgba(225, 29, 72, 0.45);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.88rem;
+    }
+
+    /* Upload & Queue */
+    .dropzone {
+      border: 2px dashed rgba(34, 211, 238, 0.32);
+      border-radius: 14px;
+      padding: 20px 14px;
+      text-align: center;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .dropzone.dragover {
+      background: rgba(34, 211, 238, 0.08);
+      border-color: var(--cyan);
+    }
+
+    .dropzone p { color: var(--muted); font-size: 0.84rem; margin-top: 4px; }
+
+    .queue-list, .chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 12px;
+      max-height: 290px;
+      overflow-y: auto;
+    }
+
+    .queue-item {
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .queue-item.active {
+      border-color: var(--crimson);
+      background: rgba(225, 29, 72, 0.1);
+    }
+
+    .queue-meta { min-width: 0; flex: 1; }
+    .queue-name {
+      font-weight: 600;
+      font-size: 0.9rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .queue-info { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+    .progress-bar {
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.08);
+      margin-top: 6px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--crimson), var(--cyan));
+    }
+
+    /* Listeners & Chat */
+    .member-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .chip {
+      font-size: 0.78rem;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+    }
+
+    .chip.host {
+      border-color: rgba(225, 29, 72, 0.5);
+      color: #fda4af;
+    }
+
+    .chat-msg {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.86rem;
+      line-height: 1.4;
+      word-break: break-word;
+    }
+
+    .chat-sender {
+      font-size: 0.74rem;
+      color: var(--cyan);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.86rem;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s;
+      pointer-events: none;
+      z-index: 99;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <div class="brand">
+        <h1>Beat<span>Sync</span></h1>
+        <p>Upload local songs & listen together in real-time sync</p>
+      </div>
+      <div class="pill">
+        <span id="statusDot" class="dot"></span>
+        <span id="statusText">Not in a room</span>
+      </div>
+    </header>
+
+    <!-- LOBBY VIEW -->
+    <section id="lobbyView" class="card">
+      <div class="card-title">Enter Your Name</div>
+      <input id="nameInput" type="text" maxlength="24" placeholder="Your display name (e.g. Alex)" />
+
+      <div class="lobby-grid">
+        <div class="subcard">
+          <h3>Create a Listening Room</h3>
+          <p>You control play, pause, seek, and queue. Anyone who joins can upload songs too.</p>
+          <button id="createBtn" type="button">Create Room</button>
+        </div>
+
+        <div class="subcard">
+          <h3>Join an Existing Room</h3>
+          <p>Paste a 6-character room code to sync your device to the host's playback.</p>
+          <div class="row">
+            <input id="joinCodeInput" class="code-input" type="text" maxlength="6" placeholder="ROOM CODE" />
+            <button id="joinBtn" class="cyan" type="button">Join & Sync</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ROOM VIEW -->
+    <section id="roomView" class="hidden">
+      <div class="card" style="margin-bottom:18px">
+        <div class="room-bar">
+          <div>
+            <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Room Code</div>
+            <div id="roomCodeLabel" class="room-code-display">------</div>
+          </div>
+          <div class="row" style="flex-wrap:wrap">
+            <button id="copyInviteBtn" class="cyan" type="button">Copy Invite Link</button>
+            <button id="copyCodeBtn" class="secondary" type="button">Copy Code</button>
+            <button id="leaveBtn" class="secondary" type="button">Leave</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="room-grid">
+        <!-- LEFT: PLAYER + QUEUE -->
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="card now-playing">
+            <div class="card-title">
+              <span>Now Playing</span>
+              <span id="syncStats">Ready</span>
+            </div>
+
+            <div id="unlockBanner" class="unlock-banner hidden">
+              <span>Browser paused autoplay — tap to join audio in sync.</span>
+              <button id="unlockBtn" type="button">Unmute & Sync</button>
+            </div>
+
+            <div>
+              <div id="nowTitle" class="track-title">No track loaded yet</div>
+              <div id="nowSub" class="track-sub">Upload an audio file below to start listening together</div>
+            </div>
+
+            <div class="seek-wrap">
+              <input id="seekBar" type="range" min="0" max="100" step="0.1" value="0" disabled />
+              <div class="time-row">
+                <span id="curTime">0:00</span>
+                <span id="durTime">0:00</span>
+              </div>
+            </div>
+
+            <div class="controls">
+              <div class="row">
+                <button id="prevBtn" class="secondary" type="button" disabled>Prev</button>
+                <button id="playPauseBtn" type="button" disabled>Play</button>
+                <button id="nextBtn" class="secondary" type="button" disabled>Next</button>
+                <button id="resyncBtn" class="cyan hidden" type="button">Re-Sync</button>
+              </div>
+              <div class="vol-wrap">
+                <span>Vol</span>
+                <input id="volumeBar" type="range" min="0" max="1" step="0.02" value="0.9" />
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">
+              <span>Shared Playlist</span>
+              <span id="queueCount">0 tracks</span>
+            </div>
+            <div id="dropzone" class="dropzone">
+              <strong>Drop songs here or click to upload</strong>
+              <p>MP3, WAV, M4A, OGG, FLAC — streams P2P directly to everyone in the room</p>
+              <input id="fileInput" type="file" accept="audio/*" multiple hidden />
+            </div>
+            <div id="queueList" class="queue-list"></div>
+          </div>
+        </div>
+
+        <!-- RIGHT: LISTENERS + CHAT -->
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+          <div>
+            <div class="card-title">
+              <span>In This Room</span>
+              <span id="memberCount">1 online</span>
+            </div>
+            <div id="memberChips" class="member-chips"></div>
+
+            <div class="card-title" style="margin-top:8px">Room Chat</div>
+            <div id="chatList" class="chat-list"></div>
+          </div>
+
+          <div class="row">
+            <input id="chatInput" type="text" placeholder="Say something..." maxlength="300" />
+            <button id="sendChatBtn" class="secondary" type="button">Send</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <audio id="audio" preload="auto"></audio>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const PEER_PREFIX = "beatsync-p2p-room-v1-";
+    const CHUNK_SIZE = 32 * 1024;
+    const MAX_BUFFERED = 128 * 1024;
+    const PLAY_LEAD_MS = 220;
+
+    // Add TURN credentials here if friends on strict campus/mobile NATs fail to connect
+    const ICE_SERVERS = [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+      { urls: "stun:stun2.l.google.com:19302" }
+    ];
+
+    const el = {
+      statusDot: document.getElementById("statusDot"),
+      statusText: document.getElementById("statusText"),
+      lobbyView: document.getElementById("lobbyView"),
+      roomView: document.getElementById("roomView"),
+      nameInput: document.getElementById("nameInput"),
+      createBtn: document.getElementById("createBtn"),
+      joinCodeInput: document.getElementById("joinCodeInput"),
+      joinBtn: document.getElementById("joinBtn"),
+      roomCodeLabel: document.getElementById("roomCodeLabel"),
+      copyInviteBtn: document.getElementById("copyInviteBtn"),
+      copyCodeBtn: document.getElementById("copyCodeBtn"),
+      leaveBtn: document.getElementById("leaveBtn"),
+      syncStats: document.getElementById("syncStats"),
+      unlockBanner: document.getElementById("unlockBanner"),
+      unlockBtn: document.getElementById("unlockBtn"),
+      nowTitle: document.getElementById("nowTitle"),
+      nowSub: document.getElementById("nowSub"),
+      seekBar: document.getElementById("seekBar"),
+      curTime: document.getElementById("curTime"),
+      durTime: document.getElementById("durTime"),
+      prevBtn: document.getElementById("prevBtn"),
+      playPauseBtn: document.getElementById("playPauseBtn"),
+      nextBtn: document.getElementById("nextBtn"),
+      resyncBtn: document.getElementById("resyncBtn"),
+      volumeBar: document.getElementById("volumeBar"),
+      dropzone: document.getElementById("dropzone"),
+      fileInput: document.getElementById("fileInput"),
+      queueCount: document.getElementById("queueCount"),
+      queueList: document.getElementById("queueList"),
+      memberCount: document.getElementById("memberCount"),
+      memberChips: document.getElementById("memberChips"),
+      chatList: document.getElementById("chatList"),
+      chatInput: document.getElementById("chatInput"),
+      sendChatBtn: document.getElementById("sendChatBtn"),
+      audio: document.getElementById("audio"),
+      toast: document.getElementById("toast")
+    };
+
+    let peer = null;
+    let isHost = false;
+    let roomCode = "";
+    let myName = "";
+    let hostConn = null;
+
+    // Host-side peer map: peerId -> { conn, name, queue: [], sending: false }
+    const peers = new Map();
+    // Listener-side upload queue to host
+    let listenerSendQueue = [];
+    let listenerSending = false;
+
+    // Shared room state
+    let playlist = []; // [{ id, name, size, mime, uploader }]
+    const tracks = new Map(); // id -> { meta, buffer, url }
+    const incomingBuffers = new Map(); // id -> { meta, chunks: [], received: 0 }
+    let members = []; // [{ id, name, isHost }]
+    let playbackState = {
+      trackId: null,
+      isPlaying: false,
+      anchorHostTime: 0,
+      anchorPosition: 0
+    };
+
+    // Clock sync (Listener)
+    let clockOffset = 0;
+    let bestRtt = Infinity;
+    let pingTimer = null;
+    let driftTimer = null;
+    let scheduledPlayTimer = null;
+    let isSeekingUI = false;
+
+    function toast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.add("show");
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.toast.classList.remove("show"), 2600);
+    }
+
+    function setStatus(kind, text) {
+      el.statusDot.className = "dot " + kind;
+      el.statusText.textContent = text;
+    }
+
+    function generateCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const arr = new Uint32Array(6);
+      crypto.getRandomValues(arr);
+      return Array.from(arr, (n) => chars[n % chars.length]).join("");
+    }
+
+    function formatTime(sec) {
+      if (!isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "0 B";
+      const u = ["B", "KB", "MB", "GB"];
+      const i = Math.min(u.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + " " + u[i];
+    }
+
+    function hostNow() {
+      return isHost ? Date.now() : Date.now() + clockOffset;
+    }
+
+    function expectedPosition(state, nowMs = hostNow()) {
+      if (!state || !state.trackId) return 0;
+      if (!state.isPlaying) return state.anchorPosition;
+      return Math.max(0, state.anchorPosition + (nowMs - state.anchorHostTime) / 1000);
+    }
+
+    function unlockAudioGesture() {
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) {
+          const ctx = new AC();
+          if (ctx.state === "suspended") ctx.resume();
+        }
+      } catch (_) {}
+      el.audio.volume = parseFloat(el.volumeBar.value);
+    }
+
+    // ---------------- ROOM LIFECYCLE ----------------
+
+    function enterRoomUI() {
+      el.lobbyView.classList.add("hidden");
+      el.roomView.classList.remove("hidden");
+      el.roomCodeLabel.textContent = roomCode;
+
+      if (isHost) {
+        el.prevBtn.classList.remove("hidden");
+        el.playPauseBtn.classList.remove("hidden");
+        el.nextBtn.classList.remove("hidden");
+        el.resyncBtn.classList.add("hidden");
+        el.syncStats.textContent = "Host (Master Clock)";
+      } else {
+        el.prevBtn.classList.add("hidden");
+        el.playPauseBtn.classList.add("hidden");
+        el.nextBtn.classList.add("hidden");
+        el.resyncBtn.classList.remove("hidden");
+        el.seekBar.disabled = true;
+        el.syncStats.textContent = "Calibrating clock...";
+      }
+    }
+
+    function startHost() {
+      unlockAudioGesture();
+      myName = el.nameInput.value.trim() || "Host";
+      isHost = true;
+      roomCode = generateCode();
+      setStatus("syncing", "Creating room...");
+
+      peer = new Peer(PEER_PREFIX + roomCode.toLowerCase(), {
+        config: { iceServers: ICE_SERVERS }
+      });
+
+      peer.on("open", () => {
+        enterRoomUI();
+        updateMembersList();
+        setStatus("live", "Hosting Room " + roomCode);
+        toast("Room ready — share the invite link!");
+      });
+
+      peer.on("connection", (conn) => {
+        conn.on("open", () => {
+          peers.set(conn.peer, { conn, name: "Listener", queue: [], sending: false });
+        });
+
+        conn.on("data", (msg) => handleHostData(conn, msg));
+
+        conn.on("close", () => {
+          const p = peers.get(conn.peer);
+          if (p) {
+            peers.delete(conn.peer);
+            updateMembersList();
+            broadcast({ type: "members", members });
+            addChatSystem(`${p.name} left the room`);
+          }
+        });
+      });
+
+      peer.on("error", (err) => {
+        if (err.type === "unavailable-id") {
+          peer.destroy();
+          startHost();
+          return;
+        }
+        setStatus("err", "Error: " + err.type);
+        toast("Peer error: " + err.type);
+      });
+    }
+
+    function joinRoom(code) {
+      const clean = code.trim().toUpperCase();
+      if (clean.length !== 6) {
+        toast("Enter a valid 6-character room code.");
+        return;
+      }
+      unlockAudioGesture();
+      myName = el.nameInput.value.trim() || "Listener";
+      isHost = false;
+      roomCode = clean;
+      setStatus("syncing", "Connecting to " + clean + "...");
+
+      peer = new Peer(undefined, { config: { iceServers: ICE_SERVERS } });
+
+      peer.on("open", () => {
+        hostConn = peer.connect(PEER_PREFIX + clean.toLowerCase(), {
+          reliable: true,
+          serialization: "binary"
+        });
+
+        hostConn.on("open", () => {
+          enterRoomUI();
+          setStatus("live", "Connected to " + roomCode);
+          hostConn.send({ type: "hello", name: myName });
+          startClockSync();
+          startDriftLoop();
+          toast("Joined room " + roomCode);
+        });
+
+        hostConn.on("data", handleListenerData);
+
+        hostConn.on("close", () => {
+          setStatus("err", "Host disconnected");
+          el.audio.pause();
+          toast("Host closed the room.");
+        });
+
+        hostConn.on("error", (err) => toast("Connection error: " + err.message));
+      });
+
+      peer.on("error", (err) => {
+        setStatus("err", "Error: " + err.type);
+        toast("Could not reach room: " + err.type);
+      });
+    }
+
+    function leaveRoom() {
+      clearInterval(pingTimer);
+      clearInterval(driftTimer);
+      clearTimeout(scheduledPlayTimer);
+      el.audio.pause();
+      el.audio.removeAttribute("src");
+      if (peer) peer.destroy();
+      window.location.href = window.location.origin + window.location.pathname;
+    }
+
+    // ---------------- CLOCK SYNC & DRIFT ----------------
+
+    function startClockSync() {
+      bestRtt = Infinity;
+      const sendPing = () => {
+        if (hostConn && hostConn.open) {
+          hostConn.send({ type: "ping", t0: Date.now() });
+        }
+      };
+      // Burst 4 quick probes on join for immediate precision
+      sendPing();
+      setTimeout(sendPing, 350);
+      setTimeout(sendPing, 750);
+      setTimeout(sendPing, 1200);
+      pingTimer = setInterval(sendPing, 5000);
+    }
+
+    function startDriftLoop() {
+      driftTimer = setInterval(() => {
+        if (isHost || !playbackState.isPlaying || !playbackState.trackId) return;
+        if (!tracks.has(playbackState.trackId)) return;
+        if (el.audio.paused || el.audio.readyState < 2) return;
+
+        const target = expectedPosition(playbackState);
+        const drift = target - el.audio.currentTime; // + means behind host
+        const driftMs = Math.round(drift * 1000);
+        const rttText = isFinite(bestRtt) ? `${Math.round(bestRtt)}ms RTT` : "...";
+        el.syncStats.textContent = `Synced • ${driftMs >= 0 ? "+" : ""}${driftMs}ms (${rttText})`;
+
+        if (Math.abs(drift) > 0.45) {
+          safeSeek(target);
+          el.audio.playbackRate = 1.0;
+        } else if (drift > 0.06) {
+          el.audio.playbackRate = 1.04;
+        } else if (drift < -0.06) {
+          el.audio.playbackRate = 0.96;
+        } else {
+          el.audio.playbackRate = 1.0;
+        }
+      }, 900);
+    }
+
+    // ---------------- MESSAGE HANDLING ----------------
+
+    function broadcast(msg, excludePeerId = null) {
+      for (const [pid, p] of peers.entries()) {
+        if (pid !== excludePeerId && p.conn.open) {
+          p.conn.send(msg);
+        }
+      }
+    }
+
+    function updateMembersList() {
+      members = [{ id: peer.id, name: myName, isHost: true }];
+      for (const [pid, p] of peers.entries()) {
+        members.push({ id: pid, name: p.name, isHost: false });
+      }
+      renderMembers();
+    }
+
+    function handleHostData(conn, msg) {
+      if (!msg || typeof msg !== "object") return;
+
+      if (msg.type === "ping") {
+        conn.send({ type: "pong", t0: msg.t0, serverTime: Date.now() });
+        return;
+      }
+
+      if (msg.type === "hello") {
+        const entry = peers.get(conn.peer);
+        if (entry) entry.name = msg.name || "Listener";
+        updateMembersList();
+        broadcast({ type: "members", members });
+        addChatSystem(`${entry ? entry.name : "Listener"} joined`);
+
+        // Send full state + existing tracks to newcomer
+        conn.send({
+          type: "room-init",
+          members,
+          playlist,
+          playbackState
+        });
+
+        for (const item of playlist) {
+          const t = tracks.get(item.id);
+          if (t) queueTrackToPeer(conn.peer, t);
+        }
+        return;
+      }
+
+      if (msg.type === "chat") {
+        const p = peers.get(conn.peer);
+        const sender = p ? p.name : "Listener";
+        const payload = { type: "chat", sender, text: String(msg.text || "").slice(0, 300) };
+        appendChat(payload.sender, payload.text);
+        broadcast(payload);
+        return;
+      }
+
+      // Listener uploading a song to Host -> Host saves & relays to all other peers
+      if (msg.type === "track-start") {
+        incomingBuffers.set(msg.meta.id, { meta: msg.meta, chunks: [], received: 0, fromPeer: conn.peer });
+        ensurePlaylistMeta(msg.meta);
+        broadcast({ type: "playlist", playlist }, conn.peer);
+        renderQueue();
+      } else if (msg.type === "track-chunk") {
+        receiveTrackChunk(msg.id, msg.data);
+      } else if (msg.type === "track-end") {
+        const track = finalizeIncomingTrack(msg.id);
+        if (track) {
+          const fromPeer = track._fromPeer;
+          delete track._fromPeer;
+          toast(`Added "${track.meta.name}" from ${track.meta.uploader}`);
+          // Relay to every other connected listener
+          for (const pid of peers.keys()) {
+            if (pid !== fromPeer) queueTrackToPeer(pid, track);
+          }
+          if (!playbackState.trackId) {
+            selectTrackHost(track.meta.id, false);
+          }
+          renderQueue();
+        }
+      }
+    }
+
+    function handleListenerData(msg) {
+      if (!msg || typeof msg !== "object") return;
+
+      if (msg.type === "pong") {
+        const now = Date.now();
+        const rtt = now - msg.t0;
+        const sampleOffset = msg.serverTime + rtt / 2 - now;
+        if (rtt <= bestRtt + 25) {
+          bestRtt = Math.min(bestRtt, rtt);
+          clockOffset = bestRtt === rtt ? sampleOffset : clockOffset * 0.65 + sampleOffset * 0.35;
+        }
+        return;
+      }
+
+      if (msg.type === "room-init") {
+        members = msg.members || [];
+        playlist = msg.playlist || [];
+        playbackState = msg.playbackState || playbackState;
+        renderMembers();
+        renderQueue();
+        applyPlaybackState();
+        return;
+      }
+
+      if (msg.type === "members") {
+        members = msg.members || [];
+        renderMembers();
+        return;
+      }
+
+      if (msg.type === "playlist") {
+        playlist = msg.playlist || [];
+        renderQueue();
+        return;
+      }
+
+      if (msg.type === "sync-state") {
+        playbackState = msg.playbackState;
+        renderQueue();
+        applyPlaybackState();
+        return;
+      }
+
+      if (msg.type === "chat") {
+        appendChat(msg.sender, msg.text);
+        return;
+      }
+
+      if (msg.type === "track-start") {
+        if (!tracks.has(msg.meta.id)) {
+          incomingBuffers.set(msg.meta.id, { meta: msg.meta, chunks: [], received: 0 });
+          ensurePlaylistMeta(msg.meta);
+          renderQueue();
+        }
+      } else if (msg.type === "track-chunk") {
+        receiveTrackChunk(msg.id, msg.data);
+      } else if (msg.type === "track-end") {
+        const track = finalizeIncomingTrack(msg.id);
+        if (track) {
+          renderQueue();
+          if (playbackState.trackId === track.meta.id) {
+            applyPlaybackState();
+          }
+        }
+      }
+    }
+
+    // ---------------- AUDIO TRANSFER (P2P CHUNKING) ----------------
+
+    function ensurePlaylistMeta(meta) {
+      if (!playlist.some((p) => p.id === meta.id)) {
+        playlist.push(meta);
+      }
+    }
+
+    function receiveTrackChunk(id, rawData) {
+      const entry = incomingBuffers.get(id);
+      if (!entry) return;
+      const chunk = rawData instanceof ArrayBuffer
+        ? new Uint8Array(rawData)
+        : new Uint8Array(rawData.buffer || rawData);
+      entry.chunks.push(chunk);
+      entry.received += chunk.byteLength;
+
+      const bar = document.getElementById("prog-" + id);
+      if (bar && entry.meta.size > 0) {
+        bar.style.width = Math.min(100, Math.round((entry.received / entry.meta.size) * 100)) + "%";
+      }
+    }
+
+    function finalizeIncomingTrack(id) {
+      const entry = incomingBuffers.get(id);
+      if (!entry) return null;
+      incomingBuffers.delete(id);
+
+      const blob = new Blob(entry.chunks, { type: entry.meta.mime || "audio/mpeg" });
+      const totalLen = entry.chunks.reduce((acc, c) => acc + c.byteLength, 0);
+      const merged = new Uint8Array(totalLen);
+      let off = 0;
+      for (const c of entry.chunks) {
+        merged.set(c, off);
+        off += c.byteLength;
+      }
+
+      const track = {
+        meta: entry.meta,
+        buffer: merged.buffer,
+        url: URL.createObjectURL(blob),
+        _fromPeer: entry.fromPeer
+      };
+      tracks.set(id, track);
+      return track;
+    }
+
+    function waitBuffer(conn) {
+      return new Promise((resolve) => {
+        const check = () => {
+          if (!conn || !conn.open) return resolve();
+          const dc = conn.dataChannel;
+          if (!dc || dc.bufferedAmount <= MAX_BUFFERED) return resolve();
+          setTimeout(check, 15);
+        };
+        check();
+      });
+    }
+
+    async function sendTrackOverConn(conn, track) {
+      if (!conn || !conn.open) return;
+      conn.send({ type: "track-start", meta: track.meta });
+      const buf = track.buffer;
+      let offset = 0;
+      while (offset < buf.byteLength && conn.open) {
+        await waitBuffer(conn);
+        const slice = buf.slice(offset, offset + CHUNK_SIZE);
+        conn.send({ type: "track-chunk", id: track.meta.id, data: slice });
+        offset += slice.byteLength;
+      }
+      if (conn.open) {
+        conn.send({ type: "track-end", id: track.meta.id });
+      }
+    }
+
+    function queueTrackToPeer(peerId, track) {
+      const p = peers.get(peerId);
+      if (!p) return;
+      p.queue.push(track);
+      drainPeerQueue(peerId);
+    }
+
+    async function drainPeerQueue(peerId) {
+      const p = peers.get(peerId);
+      if (!p || p.sending) return;
+      p.sending = true;
+      while (p.queue.length > 0 && p.conn.open) {
+        const track = p.queue.shift();
+        await sendTrackOverConn(p.conn, track);
+      }
+      p.sending = false;
+    }
+
+    async function drainListenerQueue() {
+      if (listenerSending || !hostConn || !hostConn.open) return;
+      listenerSending = true;
+      while (listenerSendQueue.length > 0 && hostConn.open) {
+        const track = listenerSendQueue.shift();
+        await sendTrackOverConn(hostConn, track);
+      }
+      listenerSending = false;
+    }
+
+    async function handleUploadedFiles(fileList) {
+      for (const file of fileList) {
+        if (!file.type.startsWith("audio/") && !/\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i.test(file.name)) {
+          toast("Skipped non-audio file: " + file.name);
+          continue;
+        }
+        const id = crypto.randomUUID();
+        const buffer = await file.arrayBuffer();
+        const meta = {
+          id,
+          name: file.name.replace(/\.[^/.]+$/, ""),
+          size: file.size,
+          mime: file.type || "audio/mpeg",
+          uploader: myName
+        };
+        const track = {
+          meta,
+          buffer,
+          url: URL.createObjectURL(new Blob([buffer], { type: meta.mime }))
+        };
+
+        tracks.set(id, track);
+        ensurePlaylistMeta(meta);
+        renderQueue();
+
+        if (isHost) {
+          broadcast({ type: "playlist", playlist });
+          for (const pid of peers.keys()) queueTrackToPeer(pid, track);
+          if (!playbackState.trackId) {
+            selectTrackHost(id, false);
+          }
+          toast("Uploaded: " + meta.name);
+        } else if (hostConn && hostConn.open) {
+          listenerSendQueue.push(track);
+          drainListenerQueue();
+          toast("Sending to room: " + meta.name);
+        }
+      }
+    }
+
+    // ---------------- PLAYBACK ENGINE ----------------
+
+    function safeSeek(sec) {
+      const clamp = (v) => {
+        const max = isFinite(el.audio.duration) ? Math.max(0, el.audio.duration - 0.1) : v;
+        return Math.max(0, Math.min(v, max));
+      };
+      if (el.audio.readyState >= 1) {
+        el.audio.currentTime = clamp(sec);
+      } else {
+        el.audio.addEventListener("loadedmetadata", () => {
+          el.audio.currentTime = clamp(sec);
+        }, { once: true });
+      }
+    }
+
+    function loadTrackElement(trackId) {
+      const track = tracks.get(trackId);
+      if (!track) return false;
+      if (el.audio.dataset.trackId !== trackId) {
+        el.audio.src = track.url;
+        el.audio.dataset.trackId = trackId;
+        el.audio.load();
+      }
+      el.nowTitle.textContent = track.meta.name;
+      el.nowSub.textContent = `Uploaded by ${track.meta.uploader} • ${formatBytes(track.meta.size)}`;
+      return true;
+    }
+
+    function broadcastSyncState() {
+      if (!isHost) return;
+      broadcast({ type: "sync-state", playbackState });
+    }
+
+    function selectTrackHost(trackId, autoPlay = true) {
+      if (!isHost || !tracks.has(trackId)) return;
+      loadTrackElement(trackId);
+      playbackState = {
+        trackId,
+        isPlaying: autoPlay,
+        anchorHostTime: Date.now() + (autoPlay ? PLAY_LEAD_MS : 0),
+        anchorPosition: 0
+      };
+      broadcastSyncState();
+      applyPlaybackState();
+      renderQueue();
+    }
+
+    function togglePlayHost() {
+      if (!isHost) return;
+      if (!playbackState.trackId) {
+        if (playlist.length > 0 && tracks.has(playlist[0].id)) {
+          selectTrackHost(playlist[0].id, true);
+        }
+        return;
+      }
+
+      if (playbackState.isPlaying) {
+        playbackState = {
+          ...playbackState,
+          isPlaying: false,
+          anchorHostTime: Date.now(),
+          anchorPosition: el.audio.currentTime
+        };
+      } else {
+        playbackState = {
+          ...playbackState,
+          isPlaying: true,
+          anchorHostTime: Date.now() + PLAY_LEAD_MS,
+          anchorPosition: el.audio.currentTime
+        };
+      }
+      broadcastSyncState();
+      applyPlaybackState();
+    }
+
+    function seekHost(newPos) {
+      if (!isHost || !playbackState.trackId) return;
+      playbackState = {
+        ...playbackState,
+        anchorHostTime: Date.now() + (playbackState.isPlaying ? PLAY_LEAD_MS : 0),
+        anchorPosition: newPos
+      };
+      broadcastSyncState();
+      applyPlaybackState();
+    }
+
+    function stepTrackHost(delta) {
+      if (!isHost || playlist.length === 0) return;
+      const idx = playlist.findIndex((p) => p.id === playbackState.trackId);
+      const nextIdx = (idx + delta + playlist.length) % playlist.length;
+      const next = playlist[nextIdx];
+      if (next && tracks.has(next.id)) {
+        selectTrackHost(next.id, true);
+      }
+    }
+
+    function applyPlaybackState() {
+      clearTimeout(scheduledPlayTimer);
+      el.audio.playbackRate = 1.0;
+
+      if (!playbackState.trackId) {
+        el.nowTitle.textContent = "No track loaded yet";
+        el.nowSub.textContent = "Upload an audio file below to start listening together";
+        el.playPauseBtn.textContent = "Play";
+        el.playPauseBtn.disabled = !isHost || playlist.length === 0;
+        el.prevBtn.disabled = !isHost || playlist.length < 2;
+        el.nextBtn.disabled = !isHost || playlist.length < 2;
+        el.seekBar.disabled = true;
+        return;
+      }
+
+      const meta = playlist.find((p) => p.id === playbackState.trackId);
+      if (!tracks.has(playbackState.trackId)) {
+        el.audio.pause();
+        el.nowTitle.textContent = meta ? meta.name : "Loading track...";
+        el.nowSub.textContent = "Downloading audio from peer — playback will sync automatically";
+        return;
+      }
+
+      loadTrackElement(playbackState.trackId);
+
+      if (isHost) {
+        el.playPauseBtn.disabled = false;
+        el.prevBtn.disabled = playlist.length < 2;
+        el.nextBtn.disabled = playlist.length < 2;
+        el.seekBar.disabled = false;
+        el.playPauseBtn.textContent = playbackState.isPlaying ? "Pause" : "Play";
+      }
+
+      if (!playbackState.isPlaying) {
+        el.audio.pause();
+        safeSeek(playbackState.anchorPosition);
+        el.unlockBanner.classList.add("hidden");
+        if (!isHost) el.syncStats.textContent = "Paused by Host";
+        return;
+      }
+
+      const delayMs = playbackState.anchorHostTime - hostNow();
+
+      const startNow = () => {
+        const target = expectedPosition(playbackState);
+        if (Math.abs(el.audio.currentTime - target) > 0.15) {
+          safeSeek(target);
+        }
+        el.audio.play()
+          .then(() => {
+            el.unlockBanner.classList.add("hidden");
+          })
+          .catch(() => {
+            el.unlockBanner.classList.remove("hidden");
+          });
+      };
+
+      if (delayMs > 25) {
+        el.audio.pause();
+        safeSeek(playbackState.anchorPosition);
+        scheduledPlayTimer = setTimeout(startNow, delayMs);
+      } else {
+        startNow();
+      }
+    }
+
+    // ---------------- RENDERING ----------------
+
+    function renderQueue() {
+      el.queueCount.textContent = `${playlist.length} track${playlist.length === 1 ? "" : "s"}`;
+      el.queueList.innerHTML = "";
+
+      if (playlist.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.color = "var(--muted)";
+        empty.style.fontSize = "0.86rem";
+        empty.style.padding = "6px 2px";
+        empty.textContent = "Queue is empty. Drop MP3/WAV files above.";
+        el.queueList.appendChild(empty);
+        return;
+      }
+
+      for (const item of playlist) {
+        const ready = tracks.has(item.id);
+        const isActive = playbackState.trackId === item.id;
+
+        const row = document.createElement("div");
+        row.className = "queue-item" + (isActive ? " active" : "");
+
+        const metaWrap = document.createElement("div");
+        metaWrap.className = "queue-meta";
+
+        const name = document.createElement("div");
+        name.className = "queue-name";
+        name.textContent = item.name;
+
+        const info = document.createElement("div");
+        info.className = "queue-info";
+        info.textContent = `${item.uploader} • ${formatBytes(item.size)}${ready ? "" : " • Syncing..."}`;
+
+        metaWrap.append(name, info);
+
+        if (!ready) {
+          const bar = document.createElement("div");
+          bar.className = "progress-bar";
+          const fill = document.createElement("div");
+          fill.className = "progress-fill";
+          fill.id = "prog-" + item.id;
+          const inc = incomingBuffers.get(item.id);
+          if (inc && item.size > 0) {
+            fill.style.width = Math.min(100, Math.round((inc.received / item.size) * 100)) + "%";
+          }
+          bar.appendChild(fill);
+          metaWrap.appendChild(bar);
+        }
+
+        row.appendChild(metaWrap);
+
+        if (isHost && ready) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = isActive ? "cyan" : "secondary";
+          btn.textContent = isActive ? "Playing" : "Play";
+          btn.onclick = () => selectTrackHost(item.id, true);
+          row.appendChild(btn);
+        }
+
+        el.queueList.appendChild(row);
+      }
+
+      if (isHost) {
+        el.playPauseBtn.disabled = playlist.length === 0;
+        el.prevBtn.disabled = playlist.length < 2;
+        el.nextBtn.disabled = playlist.length < 2;
+      }
+    }
+
+    function renderMembers() {
+      el.memberCount.textContent = `${members.length} online`;
+      el.memberChips.innerHTML = "";
+      for (const m of members) {
+        const chip = document.createElement("span");
+        chip.className = "chip" + (m.isHost ? " host" : "");
+        chip.textContent = m.isHost ? `${m.name} (Host)` : m.name;
+        el.memberChips.appendChild(chip);
+      }
+    }
+
+    function appendChat(sender, text) {
+      const box = document.createElement("div");
+      box.className = "chat-msg";
+      const s = document.createElement("div");
+      s.className = "chat-sender";
+      s.textContent = sender;
+      const body = document.createElement("div");
+      body.textContent = text;
+      box.append(s, body);
+      el.chatList.appendChild(box);
+      el.chatList.scrollTop = el.chatList.scrollHeight;
+    }
+
+    function addChatSystem(text) {
+      const box = document.createElement("div");
+      box.style.fontSize = "0.78rem";
+      box.style.color = "var(--muted)";
+      box.style.textAlign = "center";
+      box.textContent = text;
+      el.chatList.appendChild(box);
+      el.chatList.scrollTop = el.chatList.scrollHeight;
+    }
+
+    function sendChat() {
+      const text = el.chatInput.value.trim();
+      if (!text) return;
+      el.chatInput.value = "";
+      if (isHost) {
+        appendChat(myName, text);
+        broadcast({ type: "chat", sender: myName, text });
+      } else if (hostConn && hostConn.open) {
+        hostConn.send({ type: "chat", text });
+      }
+    }
+
+    // ---------------- UI EVENTS ----------------
+
+    el.createBtn.onclick = startHost;
+    el.joinBtn.onclick = () => joinRoom(el.joinCodeInput.value);
+    el.joinCodeInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") joinRoom(el.joinCodeInput.value);
+    });
+
+    el.copyCodeBtn.onclick = () => {
+      navigator.clipboard.writeText(roomCode);
+      toast("Copied room code: " + roomCode);
+    };
+
+    el.copyInviteBtn.onclick = () => {
+      const url = `${window.location.origin}${window.location.pathname}?room=${roomCode}`;
+      navigator.clipboard.writeText(url);
+      toast("Invite link copied!");
+    };
+
+    el.leaveBtn.onclick = leaveRoom;
+    el.playPauseBtn.onclick = togglePlayHost;
+    el.prevBtn.onclick = () => stepTrackHost(-1);
+    el.nextBtn.onclick = () => stepTrackHost(1);
+    el.resyncBtn.onclick = () => {
+      if (hostConn && hostConn.open) hostConn.send({ type: "ping", t0: Date.now() });
+      applyPlaybackState();
+      toast("Re-synced to host");
+    };
+
+    el.unlockBtn.onclick = () => {
+      unlockAudioGesture();
+      applyPlaybackState();
+    };
+
+    el.volumeBar.oninput = () => {
+      el.audio.volume = parseFloat(el.volumeBar.value);
+    };
+
+    el.seekBar.addEventListener("input", () => {
+      isSeekingUI = true;
+      el.curTime.textContent = formatTime(parseFloat(el.seekBar.value));
+    });
+
+    el.seekBar.addEventListener("change", () => {
+      isSeekingUI = false;
+      seekHost(parseFloat(el.seekBar.value));
+    });
+
+    el.audio.addEventListener("timeupdate", () => {
+      if (!isSeekingUI && isFinite(el.audio.duration)) {
+        el.seekBar.max = el.audio.duration;
+        el.seekBar.value = el.audio.currentTime;
+        el.curTime.textContent = formatTime(el.audio.currentTime);
+        el.durTime.textContent = formatTime(el.audio.duration);
+      }
+    });
+
+    el.audio.addEventListener("loadedmetadata", () => {
+      if (isFinite(el.audio.duration)) {
+        el.seekBar.max = el.audio.duration;
+        el.durTime.textContent = formatTime(el.audio.duration);
+      }
+    });
+
+    el.audio.addEventListener("ended", () => {
+      if (isHost && playlist.length > 0) {
+        const idx = playlist.findIndex((p) => p.id === playbackState.trackId);
+        if (idx + 1 < playlist.length) {
+          stepTrackHost(1);
+        } else {
+          playbackState = { ...playbackState, isPlaying: false, anchorPosition: 0, anchorHostTime: Date.now() };
+          broadcastSyncState();
+          applyPlaybackState();
+        }
+      }
+    });
+
+    el.dropzone.onclick = () => el.fileInput.click();
+    el.fileInput.onchange = (e) => {
+      handleUploadedFiles(e.target.files);
+      el.fileInput.value = "";
+    };
+
+    el.dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      el.dropzone.classList.add("dragover");
+    });
+    el.dropzone.addEventListener("dragleave", () => el.dropzone.classList.remove("dragover"));
+    el.dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      el.dropzone.classList.remove("dragover");
+      handleUploadedFiles(e.dataTransfer.files);
+    });
+
+    el.sendChatBtn.onclick = sendChat;
+    el.chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendChat();
+    });
+
+    // Pre-fill room code if opened via ?room=XXXXXX (user still taps Join so mobile audio unlocks)
+    const inviteCode = new URLSearchParams(window.location.search).get("room");
+    if (inviteCode && inviteCode.trim().length === 6) {
+      el.joinCodeInput.value = inviteCode.trim().toUpperCase();
+      toast("Room code loaded — tap Join & Sync!");
+    }
+  </script>
+</body>
+</html>
