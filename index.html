@@ -3,18 +3,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BeatSync — Listen Together P2P</title>
+  <title>ByteSync — Listen Together &amp; Max-Quality P2P File Share</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
   <style>
     :root {
       --bg: #07080d;
-      --surface: rgba(18, 20, 30, 0.76);
-      --surface-strong: rgba(24, 27, 40, 0.92);
+      --surface: rgba(18, 20, 30, 0.78);
+      --surface-strong: rgba(24, 27, 40, 0.94);
       --border: rgba(255, 255, 255, 0.09);
       --crimson: #e11d48;
       --crimson-glow: rgba(225, 29, 72, 0.28);
       --cyan: #22d3ee;
       --success: #22c55e;
+      --warn: #f59e0b;
       --text: #f8fafc;
       --muted: #94a3b8;
     }
@@ -24,22 +25,22 @@
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background:
-        radial-gradient(circle at 15% 10%, rgba(225, 29, 72, 0.14), transparent 42%),
-        radial-gradient(circle at 85% 15%, rgba(34, 211, 238, 0.12), transparent 40%),
+        radial-gradient(circle at 12% 8%, rgba(225, 29, 72, 0.15), transparent 42%),
+        radial-gradient(circle at 88% 12%, rgba(34, 211, 238, 0.12), transparent 40%),
         var(--bg);
       color: var(--text);
       min-height: 100vh;
-      padding: 22px 16px 48px;
+      padding: 20px 16px 56px;
       display: flex;
       justify-content: center;
     }
 
     .shell {
       width: 100%;
-      max-width: 920px;
+      max-width: 980px;
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
     }
 
     header {
@@ -50,18 +51,9 @@
       gap: 12px;
     }
 
-    .brand h1 {
-      font-size: 1.7rem;
-      letter-spacing: -0.03em;
-    }
-
+    .brand h1 { font-size: 1.7rem; letter-spacing: -0.03em; }
     .brand span { color: var(--crimson); }
-
-    .brand p {
-      color: var(--muted);
-      font-size: 0.88rem;
-      margin-top: 2px;
-    }
+    .brand p { color: var(--muted); font-size: 0.86rem; margin-top: 2px; }
 
     .pill {
       display: inline-flex;
@@ -71,18 +63,12 @@
       border-radius: 999px;
       background: var(--surface);
       border: 1px solid var(--border);
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       font-weight: 600;
       backdrop-filter: blur(14px);
     }
 
-    .dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: #f59e0b;
-    }
-
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--warn); }
     .dot.live { background: var(--success); box-shadow: 0 0 10px var(--success); }
     .dot.syncing { background: var(--cyan); box-shadow: 0 0 10px var(--cyan); }
     .dot.err { background: var(--crimson); }
@@ -91,47 +77,25 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 18px;
-      padding: 20px;
+      padding: 18px;
       backdrop-filter: blur(16px);
     }
 
     .card-title {
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       text-transform: uppercase;
       letter-spacing: 0.08em;
       color: var(--muted);
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
     }
 
     .hidden { display: none !important; }
 
-    /* Lobby */
-    .lobby-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 16px;
-      margin-top: 14px;
-    }
-
-    @media (max-width: 680px) {
-      .lobby-grid, .room-grid { grid-template-columns: 1fr !important; }
-    }
-
-    .subcard {
-      background: rgba(0, 0, 0, 0.34);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .subcard h3 { font-size: 1.05rem; }
-    .subcard p { font-size: 0.88rem; color: var(--muted); line-height: 1.45; }
+    .row { display: flex; gap: 8px; align-items: center; }
 
     input[type="text"] {
       width: 100%;
@@ -140,7 +104,7 @@
       border-radius: 10px;
       padding: 11px 13px;
       color: var(--text);
-      font-size: 0.95rem;
+      font-size: 0.94rem;
       outline: none;
     }
 
@@ -161,9 +125,9 @@
       color: #fff;
       border: none;
       border-radius: 10px;
-      padding: 10px 16px;
+      padding: 9px 15px;
       font-weight: 700;
-      font-size: 0.9rem;
+      font-size: 0.87rem;
       cursor: pointer;
       transition: opacity 0.15s, transform 0.1s;
       white-space: nowrap;
@@ -185,7 +149,32 @@
       color: var(--cyan);
     }
 
-    .row { display: flex; gap: 8px; align-items: center; }
+    button.active-toggle {
+      background: rgba(34, 197, 94, 0.16);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+
+    /* Lobby */
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .subcard {
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .subcard h3 { font-size: 1.05rem; }
+    .subcard p { font-size: 0.86rem; color: var(--muted); line-height: 1.45; }
 
     /* Room Layout */
     .room-bar {
@@ -204,53 +193,54 @@
       color: var(--cyan);
     }
 
+    .tabs {
+      display: flex;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 5px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      background: transparent;
+      color: var(--muted);
+      border-radius: 9px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+    }
+
+    .tab-btn.active {
+      background: var(--crimson);
+      color: #fff;
+    }
+
     .room-grid {
       display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 18px;
+      grid-template-columns: 1.45fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 720px) {
+      .lobby-grid, .room-grid { grid-template-columns: 1fr; }
     }
 
     /* Player */
-    .now-playing {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
+    .now-playing { display: flex; flex-direction: column; gap: 13px; }
+    .track-title { font-size: 1.2rem; font-weight: 700; word-break: break-word; }
+    .track-sub { color: var(--muted); font-size: 0.84rem; margin-top: 2px; }
 
-    .track-title {
-      font-size: 1.25rem;
-      font-weight: 700;
-      word-break: break-word;
-    }
-
-    .track-sub {
-      color: var(--muted);
-      font-size: 0.85rem;
-    }
-
-    .seek-wrap {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    input[type="range"] {
-      width: 100%;
-      accent-color: var(--crimson);
-      cursor: pointer;
-    }
-
-    input[type="range"]:disabled {
-      cursor: default;
-      opacity: 0.7;
-    }
+    input[type="range"] { width: 100%; accent-color: var(--crimson); cursor: pointer; }
+    input[type="range"]:disabled { cursor: default; opacity: 0.7; }
 
     .time-row {
       display: flex;
       justify-content: space-between;
-      font-size: 0.8rem;
+      font-size: 0.79rem;
       color: var(--muted);
       font-variant-numeric: tabular-nums;
+      margin-top: 4px;
     }
 
     .controls {
@@ -265,8 +255,8 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      min-width: 135px;
-      font-size: 0.82rem;
+      min-width: 130px;
+      font-size: 0.8rem;
       color: var(--muted);
     }
 
@@ -274,15 +264,26 @@
       background: rgba(225, 29, 72, 0.16);
       border: 1px solid rgba(225, 29, 72, 0.45);
       border-radius: 12px;
-      padding: 12px 14px;
+      padding: 11px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.85rem;
+    }
+
+    .mini-player {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 12px;
-      font-size: 0.88rem;
+      background: rgba(225, 29, 72, 0.1);
+      border: 1px solid rgba(225, 29, 72, 0.35);
+      border-radius: 14px;
+      padding: 11px 14px;
     }
 
-    /* Upload & Queue */
+    /* Dropzones & Lists */
     .dropzone {
       border: 2px dashed rgba(34, 211, 238, 0.32);
       border-radius: 14px;
@@ -297,19 +298,19 @@
       border-color: var(--cyan);
     }
 
-    .dropzone p { color: var(--muted); font-size: 0.84rem; margin-top: 4px; }
+    .dropzone p { color: var(--muted); font-size: 0.82rem; margin-top: 4px; }
 
-    .queue-list, .chat-list {
+    .list {
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
       margin-top: 12px;
-      max-height: 290px;
+      max-height: 360px;
       overflow-y: auto;
     }
 
-    .queue-item {
-      background: rgba(0, 0, 0, 0.3);
+    .item {
+      background: rgba(0, 0, 0, 0.32);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 10px 12px;
@@ -319,23 +320,47 @@
       gap: 10px;
     }
 
-    .queue-item.active {
+    .item.active {
       border-color: var(--crimson);
       background: rgba(225, 29, 72, 0.1);
     }
 
-    .queue-meta { min-width: 0; flex: 1; }
-    .queue-name {
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .thumb {
+      width: 44px;
+      height: 44px;
+      border-radius: 8px;
+      object-fit: cover;
+      border: 1px solid var(--border);
+      flex-shrink: 0;
+      background: rgba(255, 255, 255, 0.05);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--cyan);
+    }
+
+    .meta { min-width: 0; flex: 1; }
+    .meta-name {
       font-weight: 600;
       font-size: 0.9rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .queue-info { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+    .meta-sub { font-size: 0.77rem; color: var(--muted); margin-top: 2px; }
 
     .progress-bar {
-      height: 4px;
+      height: 5px;
       border-radius: 99px;
       background: rgba(255, 255, 255, 0.08);
       margin-top: 6px;
@@ -346,27 +371,27 @@
       height: 100%;
       width: 0%;
       background: linear-gradient(90deg, var(--crimson), var(--cyan));
+      transition: width 0.08s linear;
     }
 
-    /* Listeners & Chat */
-    .member-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 14px;
-    }
-
+    /* Members & Chat */
+    .member-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
     .chip {
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       padding: 5px 10px;
       border-radius: 999px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid var(--border);
     }
+    .chip.host { border-color: rgba(225, 29, 72, 0.5); color: #fda4af; }
 
-    .chip.host {
-      border-color: rgba(225, 29, 72, 0.5);
-      color: #fda4af;
+    .chat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 310px;
+      overflow-y: auto;
+      margin-bottom: 12px;
     }
 
     .chat-msg {
@@ -374,17 +399,12 @@
       border: 1px solid var(--border);
       border-radius: 10px;
       padding: 8px 10px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       line-height: 1.4;
       word-break: break-word;
     }
 
-    .chat-sender {
-      font-size: 0.74rem;
-      color: var(--cyan);
-      font-weight: 700;
-      margin-bottom: 2px;
-    }
+    .chat-sender { font-size: 0.73rem; color: var(--cyan); font-weight: 700; margin-bottom: 2px; }
 
     .toast {
       position: fixed;
@@ -394,7 +414,7 @@
       border: 1px solid var(--border);
       padding: 10px 16px;
       border-radius: 10px;
-      font-size: 0.86rem;
+      font-size: 0.85rem;
       opacity: 0;
       transform: translateY(10px);
       transition: all 0.2s;
@@ -409,8 +429,8 @@
   <main class="shell">
     <header>
       <div class="brand">
-        <h1>Beat<span>Sync</span></h1>
-        <p>Upload local songs & listen together in real-time sync</p>
+        <h1>Byte<span>Sync</span></h1>
+        <p>Listen to music in sync &amp; share full-quality photos, videos, and large files P2P</p>
       </div>
       <div class="pill">
         <span id="statusDot" class="dot"></span>
@@ -418,38 +438,39 @@
       </div>
     </header>
 
-    <!-- LOBBY VIEW -->
+    <!-- LOBBY -->
     <section id="lobbyView" class="card">
-      <div class="card-title">Enter Your Name</div>
-      <input id="nameInput" type="text" maxlength="24" placeholder="Your display name (e.g. Alex)" />
+      <div class="card-title">Your Name</div>
+      <input id="nameInput" type="text" maxlength="24" placeholder="Enter display name (e.g. Tonmoy)" />
 
       <div class="lobby-grid">
         <div class="subcard">
-          <h3>Create a Listening Room</h3>
-          <p>You control play, pause, seek, and queue. Anyone who joins can upload songs too.</p>
+          <h3>Create Room</h3>
+          <p>Host synced music playback and share unlimited original-quality photos, videos, and files with everyone who joins.</p>
           <button id="createBtn" type="button">Create Room</button>
         </div>
 
         <div class="subcard">
-          <h3>Join an Existing Room</h3>
-          <p>Paste a 6-character room code to sync your device to the host's playback.</p>
+          <h3>Join Room</h3>
+          <p>Enter a 6-character room code to listen in sync and send or receive full-quality files.</p>
           <div class="row">
             <input id="joinCodeInput" class="code-input" type="text" maxlength="6" placeholder="ROOM CODE" />
-            <button id="joinBtn" class="cyan" type="button">Join & Sync</button>
+            <button id="joinBtn" class="cyan" type="button">Join &amp; Sync</button>
           </div>
         </div>
       </div>
     </section>
 
-    <!-- ROOM VIEW -->
-    <section id="roomView" class="hidden">
-      <div class="card" style="margin-bottom:18px">
+    <!-- ROOM -->
+    <section id="roomView" class="hidden" style="display:flex;flex-direction:column;gap:16px">
+      <div class="card">
         <div class="room-bar">
           <div>
-            <div style="font-size:0.75rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Room Code</div>
+            <div style="font-size:0.72rem;color:var(--muted);text-transform:uppercase;letter-spacing:0.08em">Room Code</div>
             <div id="roomCodeLabel" class="room-code-display">------</div>
           </div>
           <div class="row" style="flex-wrap:wrap">
+            <button id="wakeLockBtn" class="secondary hidden" type="button">Keep Awake: Off</button>
             <button id="copyInviteBtn" class="cyan" type="button">Copy Invite Link</button>
             <button id="copyCodeBtn" class="secondary" type="button">Copy Code</button>
             <button id="leaveBtn" class="secondary" type="button">Leave</button>
@@ -457,63 +478,106 @@
         </div>
       </div>
 
+      <!-- MODE TABS -->
+      <div class="tabs">
+        <button id="tabMusicBtn" class="tab-btn active" type="button">Music Sync</button>
+        <button id="tabFilesBtn" class="tab-btn" type="button">Max-Quality Files (<span id="filesTabCount">0</span>)</button>
+      </div>
+
       <div class="room-grid">
-        <!-- LEFT: PLAYER + QUEUE -->
-        <div style="display:flex;flex-direction:column;gap:18px">
-          <div class="card now-playing">
-            <div class="card-title">
-              <span>Now Playing</span>
-              <span id="syncStats">Ready</span>
-            </div>
+        <!-- LEFT WORKSPACE -->
+        <div style="display:flex;flex-direction:column;gap:16px">
 
-            <div id="unlockBanner" class="unlock-banner hidden">
-              <span>Browser paused autoplay — tap to join audio in sync.</span>
-              <button id="unlockBtn" type="button">Unmute & Sync</button>
+          <!-- MINI PLAYER WHEN ON FILES TAB -->
+          <div id="miniPlayer" class="mini-player hidden">
+            <div class="meta">
+              <div id="miniTitle" class="meta-name">No song playing</div>
+              <div id="miniSub" class="meta-sub">Switch to Music Sync for full controls</div>
             </div>
+            <button id="miniActionBtn" class="secondary" type="button">Open Player</button>
+          </div>
 
-            <div>
-              <div id="nowTitle" class="track-title">No track loaded yet</div>
-              <div id="nowSub" class="track-sub">Upload an audio file below to start listening together</div>
-            </div>
+          <!-- MUSIC PANEL -->
+          <div id="musicPanel" style="display:flex;flex-direction:column;gap:16px">
+            <div class="card now-playing">
+              <div class="card-title">
+                <span>Now Playing</span>
+                <span id="syncStats">Ready</span>
+              </div>
 
-            <div class="seek-wrap">
-              <input id="seekBar" type="range" min="0" max="100" step="0.1" value="0" disabled />
-              <div class="time-row">
-                <span id="curTime">0:00</span>
-                <span id="durTime">0:00</span>
+              <div id="unlockBanner" class="unlock-banner hidden">
+                <span>Browser paused autoplay — tap once to sync audio.</span>
+                <button id="unlockBtn" type="button">Unmute &amp; Sync</button>
+              </div>
+
+              <div>
+                <div id="nowTitle" class="track-title">No track loaded yet</div>
+                <div id="nowSub" class="track-sub">Drop audio files below to start listening together</div>
+              </div>
+
+              <div>
+                <input id="seekBar" type="range" min="0" max="100" step="0.1" value="0" disabled />
+                <div class="time-row">
+                  <span id="curTime">0:00</span>
+                  <span id="durTime">0:00</span>
+                </div>
+              </div>
+
+              <div class="controls">
+                <div class="row">
+                  <button id="prevBtn" class="secondary" type="button" disabled>Prev</button>
+                  <button id="playPauseBtn" type="button" disabled>Play</button>
+                  <button id="nextBtn" class="secondary" type="button" disabled>Next</button>
+                  <button id="resyncBtn" class="cyan hidden" type="button">Re-Sync</button>
+                </div>
+                <div class="vol-wrap">
+                  <span>Vol</span>
+                  <input id="volumeBar" type="range" min="0" max="1" step="0.02" value="0.9" />
+                </div>
               </div>
             </div>
 
-            <div class="controls">
-              <div class="row">
-                <button id="prevBtn" class="secondary" type="button" disabled>Prev</button>
-                <button id="playPauseBtn" type="button" disabled>Play</button>
-                <button id="nextBtn" class="secondary" type="button" disabled>Next</button>
-                <button id="resyncBtn" class="cyan hidden" type="button">Re-Sync</button>
+            <div class="card">
+              <div class="card-title">
+                <span>Shared Music Queue</span>
+                <span id="queueCount">0 tracks</span>
               </div>
-              <div class="vol-wrap">
-                <span>Vol</span>
-                <input id="volumeBar" type="range" min="0" max="1" step="0.02" value="0.9" />
+              <div id="musicDropzone" class="dropzone">
+                <strong>Drop songs here or click to upload</strong>
+                <p>MP3, WAV, M4A, OGG, FLAC — streams P2P and plays in lockstep</p>
+                <input id="musicFileInput" type="file" accept="audio/*" multiple hidden />
               </div>
+              <div id="queueList" class="list"></div>
             </div>
           </div>
 
-          <div class="card">
-            <div class="card-title">
-              <span>Shared Playlist</span>
-              <span id="queueCount">0 tracks</span>
+          <!-- MAX-QUALITY FILE SHARE PANEL -->
+          <div id="filesPanel" class="hidden" style="display:flex;flex-direction:column;gap:16px">
+            <div class="card">
+              <div class="card-title">
+                <span>Share Photos, Videos &amp; Any Large File (Lossless)</span>
+                <span id="filesCountLabel">0 shared</span>
+              </div>
+              <div id="fileDropzone" class="dropzone">
+                <strong>Drop any files here or click to select</strong>
+                <p>100% original quality (no compression) — direct P2P pull so music never lags</p>
+                <input id="anyFileInput" type="file" multiple hidden />
+              </div>
+              <div id="sharedFilesList" class="list"></div>
             </div>
-            <div id="dropzone" class="dropzone">
-              <strong>Drop songs here or click to upload</strong>
-              <p>MP3, WAV, M4A, OGG, FLAC — streams P2P directly to everyone in the room</p>
-              <input id="fileInput" type="file" accept="audio/*" multiple hidden />
+
+            <div id="activeTransfersCard" class="card hidden">
+              <div class="card-title">
+                <span>Active Transfers</span>
+                <span id="transferSummary">Direct P2P</span>
+              </div>
+              <div id="activeTransfersList" class="list" style="margin-top:0"></div>
             </div>
-            <div id="queueList" class="queue-list"></div>
           </div>
         </div>
 
-        <!-- RIGHT: LISTENERS + CHAT -->
-        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:14px">
+        <!-- RIGHT SIDEBAR: MEMBERS + CHAT -->
+        <div class="card" style="display:flex;flex-direction:column;justify-content:space-between;gap:12px">
           <div>
             <div class="card-title">
               <span>In This Room</span>
@@ -534,16 +598,19 @@
     </section>
   </main>
 
-  <audio id="audio" preload="auto"></audio>
+  <audio id="audio" preload="auto" playsinline></audio>
   <div id="toast" class="toast"></div>
 
   <script>
-    const PEER_PREFIX = "beatsync-p2p-room-v1-";
-    const CHUNK_SIZE = 32 * 1024;
-    const MAX_BUFFERED = 128 * 1024;
+    const PEER_PREFIX = "bytesync-full-v2-";
+    const AUDIO_CHUNK_SIZE = 24 * 1024;
+    const AUDIO_MAX_BUFFERED = 128 * 1024;
+    const FILE_HIGH_WATER = 1024 * 1024; // 1 MB backpressure high mark
+    const FILE_LOW_WATER = 256 * 1024;   // 256 KB resume threshold
+    const DIRECT_DISK_THRESHOLD = 150 * 1024 * 1024; // 150 MB -> prompt Save to Disk on supported desktop browsers
     const PLAY_LEAD_MS = 220;
 
-    // Add TURN credentials here if friends on strict campus/mobile NATs fail to connect
+    // Add free TURN credentials here if friends on strict campus/mobile NATs cannot pair
     const ICE_SERVERS = [
       { urls: "stun:stun.l.google.com:19302" },
       { urls: "stun:stun1.l.google.com:19302" },
@@ -560,9 +627,19 @@
       joinCodeInput: document.getElementById("joinCodeInput"),
       joinBtn: document.getElementById("joinBtn"),
       roomCodeLabel: document.getElementById("roomCodeLabel"),
+      wakeLockBtn: document.getElementById("wakeLockBtn"),
       copyInviteBtn: document.getElementById("copyInviteBtn"),
       copyCodeBtn: document.getElementById("copyCodeBtn"),
       leaveBtn: document.getElementById("leaveBtn"),
+      tabMusicBtn: document.getElementById("tabMusicBtn"),
+      tabFilesBtn: document.getElementById("tabFilesBtn"),
+      filesTabCount: document.getElementById("filesTabCount"),
+      musicPanel: document.getElementById("musicPanel"),
+      filesPanel: document.getElementById("filesPanel"),
+      miniPlayer: document.getElementById("miniPlayer"),
+      miniTitle: document.getElementById("miniTitle"),
+      miniSub: document.getElementById("miniSub"),
+      miniActionBtn: document.getElementById("miniActionBtn"),
       syncStats: document.getElementById("syncStats"),
       unlockBanner: document.getElementById("unlockBanner"),
       unlockBtn: document.getElementById("unlockBtn"),
@@ -576,10 +653,16 @@
       nextBtn: document.getElementById("nextBtn"),
       resyncBtn: document.getElementById("resyncBtn"),
       volumeBar: document.getElementById("volumeBar"),
-      dropzone: document.getElementById("dropzone"),
-      fileInput: document.getElementById("fileInput"),
+      musicDropzone: document.getElementById("musicDropzone"),
+      musicFileInput: document.getElementById("musicFileInput"),
       queueCount: document.getElementById("queueCount"),
       queueList: document.getElementById("queueList"),
+      fileDropzone: document.getElementById("fileDropzone"),
+      anyFileInput: document.getElementById("anyFileInput"),
+      filesCountLabel: document.getElementById("filesCountLabel"),
+      sharedFilesList: document.getElementById("sharedFilesList"),
+      activeTransfersCard: document.getElementById("activeTransfersCard"),
+      activeTransfersList: document.getElementById("activeTransfersList"),
       memberCount: document.getElementById("memberCount"),
       memberChips: document.getElementById("memberChips"),
       chatList: document.getElementById("chatList"),
@@ -594,18 +677,18 @@
     let roomCode = "";
     let myName = "";
     let hostConn = null;
+    let activeTab = "music";
 
-    // Host-side peer map: peerId -> { conn, name, queue: [], sending: false }
+    // Host peers map: peerId -> { conn, name, queue: [], sending: false }
     const peers = new Map();
-    // Listener-side upload queue to host
-    let listenerSendQueue = [];
-    let listenerSending = false;
+    let listenerAudioQueue = [];
+    let listenerAudioSending = false;
 
-    // Shared room state
-    let playlist = []; // [{ id, name, size, mime, uploader }]
-    const tracks = new Map(); // id -> { meta, buffer, url }
-    const incomingBuffers = new Map(); // id -> { meta, chunks: [], received: 0 }
-    let members = []; // [{ id, name, isHost }]
+    // Music state
+    let playlist = [];
+    const tracks = new Map();
+    const incomingAudio = new Map();
+    let members = [];
     let playbackState = {
       trackId: null,
       isPlaying: false,
@@ -613,13 +696,19 @@
       anchorPosition: 0
     };
 
-    // Clock sync (Listener)
+    // Max-Quality File Share state (pull-based direct P2P)
+    let sharedFiles = []; // [{ id, name, size, mime, senderName, ownerPeerId, thumb }]
+    const localSharedFiles = new Map(); // id -> native File handle (zero RAM)
+
+    // Clock sync & Wake Lock
     let clockOffset = 0;
     let bestRtt = Infinity;
     let pingTimer = null;
     let driftTimer = null;
     let scheduledPlayTimer = null;
     let isSeekingUI = false;
+    let wakeLockSentinel = null;
+    let wantWakeLock = false;
 
     function toast(msg) {
       el.toast.textContent = msg;
@@ -649,9 +738,9 @@
 
     function formatBytes(bytes) {
       if (!bytes) return "0 B";
-      const u = ["B", "KB", "MB", "GB"];
+      const u = ["B", "KB", "MB", "GB", "TB"];
       const i = Math.min(u.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + " " + u[i];
+      return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2) + " " + u[i];
     }
 
     function hostNow() {
@@ -675,12 +764,120 @@
       el.audio.volume = parseFloat(el.volumeBar.value);
     }
 
+    // ---------------- WAKE LOCK ----------------
+
+    async function applyWakeLock(enable) {
+      wantWakeLock = enable;
+      if (!("wakeLock" in navigator)) return;
+      if (enable) {
+        try {
+          wakeLockSentinel = await navigator.wakeLock.request("screen");
+          el.wakeLockBtn.textContent = "Keep Awake: On";
+          el.wakeLockBtn.className = "active-toggle";
+          wakeLockSentinel.addEventListener("release", () => {
+            if (!wantWakeLock) {
+              el.wakeLockBtn.textContent = "Keep Awake: Off";
+              el.wakeLockBtn.className = "secondary";
+            }
+          });
+        } catch (_) {
+          wantWakeLock = false;
+          toast("Screen Wake Lock blocked by system.");
+        }
+      } else {
+        if (wakeLockSentinel) {
+          try { await wakeLockSentinel.release(); } catch (_) {}
+          wakeLockSentinel = null;
+        }
+        el.wakeLockBtn.textContent = "Keep Awake: Off";
+        el.wakeLockBtn.className = "secondary";
+      }
+    }
+
+    // ---------------- MEDIA SESSION (BACKGROUND & LOCK SCREEN) ----------------
+
+    function setupMediaSessionHandlers() {
+      if (!("mediaSession" in navigator)) return;
+      const safeSet = (action, fn) => {
+        try { navigator.mediaSession.setActionHandler(action, fn); } catch (_) {}
+      };
+      safeSet("play", () => {
+        if (isHost) {
+          if (!playbackState.isPlaying) togglePlayHost();
+        } else {
+          if (hostConn && hostConn.open) hostConn.send({ type: "ping", t0: Date.now() });
+          applyPlaybackState();
+        }
+      });
+      safeSet("pause", () => {
+        if (isHost) {
+          if (playbackState.isPlaying) togglePlayHost();
+        } else {
+          el.audio.pause();
+        }
+      });
+      safeSet("previoustrack", () => { if (isHost) stepTrackHost(-1); });
+      safeSet("nexttrack", () => { if (isHost) stepTrackHost(1); });
+      safeSet("seekto", (details) => {
+        if (isHost && details && typeof details.seekTime === "number") {
+          seekHost(details.seekTime);
+        }
+      });
+    }
+
+    function updateMediaSessionMetadata(track) {
+      if (!("mediaSession" in navigator) || !track) return;
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: track.meta.name,
+          artist: `Shared by ${track.meta.uploader}`,
+          album: `ByteSync Room ${roomCode}`
+        });
+      } catch (_) {}
+    }
+
+    function updateMediaSessionPosition() {
+      if (!("mediaSession" in navigator) || !navigator.mediaSession.setPositionState) return;
+      if (!isFinite(el.audio.duration) || el.audio.duration <= 0) return;
+      try {
+        navigator.mediaSession.setPositionState({
+          duration: el.audio.duration,
+          playbackRate: el.audio.playbackRate || 1,
+          position: Math.min(el.audio.currentTime, el.audio.duration)
+        });
+      } catch (_) {}
+    }
+
+    // ---------------- TABS ----------------
+
+    function switchTab(tab) {
+      activeTab = tab;
+      const onMusic = tab === "music";
+      el.tabMusicBtn.classList.toggle("active", onMusic);
+      el.tabFilesBtn.classList.toggle("active", !onMusic);
+      el.musicPanel.classList.toggle("hidden", !onMusic);
+      el.filesPanel.classList.toggle("hidden", onMusic);
+      updateMiniPlayer();
+    }
+
+    function updateMiniPlayer() {
+      const show = activeTab === "files" && !!playbackState.trackId;
+      el.miniPlayer.classList.toggle("hidden", !show);
+      if (show) {
+        const meta = playlist.find((p) => p.id === playbackState.trackId);
+        el.miniTitle.textContent = meta ? meta.name : "Playing...";
+        el.miniSub.textContent = playbackState.isPlaying ? "Playing in sync" : "Paused";
+      }
+    }
+
     // ---------------- ROOM LIFECYCLE ----------------
 
     function enterRoomUI() {
       el.lobbyView.classList.add("hidden");
       el.roomView.classList.remove("hidden");
       el.roomCodeLabel.textContent = roomCode;
+      if ("wakeLock" in navigator) el.wakeLockBtn.classList.remove("hidden");
+      setupMediaSessionHandlers();
 
       if (isHost) {
         el.prevBtn.classList.remove("hidden");
@@ -698,6 +895,47 @@
       }
     }
 
+    function attachIncomingPeerHandler() {
+      peer.on("connection", (conn) => {
+        const kind = conn.metadata && conn.metadata.kind;
+
+        // Direct P2P raw file pull (works for BOTH Host and Listeners)
+        if (kind === "file-pull") {
+          handleIncomingFilePull(conn);
+          return;
+        }
+
+        // Room connection (Host only)
+        if (!isHost) {
+          conn.close();
+          return;
+        }
+
+        conn.on("open", () => {
+          peers.set(conn.peer, { conn, name: "Listener", queue: [], sending: false });
+        });
+
+        conn.on("data", (msg) => handleHostData(conn, msg));
+
+        conn.on("close", () => {
+          const p = peers.get(conn.peer);
+          if (p) {
+            peers.delete(conn.peer);
+            // Remove files owned by disconnected peer
+            const before = sharedFiles.length;
+            sharedFiles = sharedFiles.filter((f) => f.ownerPeerId !== conn.peer);
+            if (sharedFiles.length !== before) {
+              renderSharedFiles();
+              broadcast({ type: "file-list", sharedFiles });
+            }
+            updateMembersList();
+            broadcast({ type: "members", members });
+            addChatSystem(`${p.name} left the room`);
+          }
+        });
+      });
+    }
+
     function startHost() {
       unlockAudioGesture();
       myName = el.nameInput.value.trim() || "Host";
@@ -712,27 +950,12 @@
       peer.on("open", () => {
         enterRoomUI();
         updateMembersList();
+        renderSharedFiles();
         setStatus("live", "Hosting Room " + roomCode);
         toast("Room ready — share the invite link!");
       });
 
-      peer.on("connection", (conn) => {
-        conn.on("open", () => {
-          peers.set(conn.peer, { conn, name: "Listener", queue: [], sending: false });
-        });
-
-        conn.on("data", (msg) => handleHostData(conn, msg));
-
-        conn.on("close", () => {
-          const p = peers.get(conn.peer);
-          if (p) {
-            peers.delete(conn.peer);
-            updateMembersList();
-            broadcast({ type: "members", members });
-            addChatSystem(`${p.name} left the room`);
-          }
-        });
-      });
+      attachIncomingPeerHandler();
 
       peer.on("error", (err) => {
         if (err.type === "unavailable-id") {
@@ -760,9 +983,12 @@
       peer = new Peer(undefined, { config: { iceServers: ICE_SERVERS } });
 
       peer.on("open", () => {
+        attachIncomingPeerHandler();
+
         hostConn = peer.connect(PEER_PREFIX + clean.toLowerCase(), {
           reliable: true,
-          serialization: "binary"
+          serialization: "binary",
+          metadata: { kind: "room" }
         });
 
         hostConn.on("open", () => {
@@ -792,6 +1018,7 @@
     }
 
     function leaveRoom() {
+      applyWakeLock(false);
       clearInterval(pingTimer);
       clearInterval(driftTimer);
       clearTimeout(scheduledPlayTimer);
@@ -810,7 +1037,6 @@
           hostConn.send({ type: "ping", t0: Date.now() });
         }
       };
-      // Burst 4 quick probes on join for immediate precision
       sendPing();
       setTimeout(sendPing, 350);
       setTimeout(sendPing, 750);
@@ -825,7 +1051,7 @@
         if (el.audio.paused || el.audio.readyState < 2) return;
 
         const target = expectedPosition(playbackState);
-        const drift = target - el.audio.currentTime; // + means behind host
+        const drift = target - el.audio.currentTime;
         const driftMs = Math.round(drift * 1000);
         const rttText = isFinite(bestRtt) ? `${Math.round(bestRtt)}ms RTT` : "...";
         el.syncStats.textContent = `Synced • ${driftMs >= 0 ? "+" : ""}${driftMs}ms (${rttText})`;
@@ -843,7 +1069,7 @@
       }, 900);
     }
 
-    // ---------------- MESSAGE HANDLING ----------------
+    // ---------------- ROOM MESSAGING ----------------
 
     function broadcast(msg, excludePeerId = null) {
       for (const [pid, p] of peers.entries()) {
@@ -876,12 +1102,12 @@
         broadcast({ type: "members", members });
         addChatSystem(`${entry ? entry.name : "Listener"} joined`);
 
-        // Send full state + existing tracks to newcomer
         conn.send({
           type: "room-init",
           members,
           playlist,
-          playbackState
+          playbackState,
+          sharedFiles
         });
 
         for (const item of playlist) {
@@ -900,27 +1126,42 @@
         return;
       }
 
-      // Listener uploading a song to Host -> Host saves & relays to all other peers
+      if (msg.type === "file-announce" && msg.meta) {
+        const meta = { ...msg.meta, ownerPeerId: conn.peer };
+        if (!sharedFiles.some((f) => f.id === meta.id)) {
+          sharedFiles.unshift(meta);
+          renderSharedFiles();
+          broadcast({ type: "file-list", sharedFiles });
+          toast(`${meta.senderName} shared ${meta.name}`);
+        }
+        return;
+      }
+
+      if (msg.type === "file-remove" && msg.fileId) {
+        sharedFiles = sharedFiles.filter((f) => !(f.id === msg.fileId && f.ownerPeerId === conn.peer));
+        renderSharedFiles();
+        broadcast({ type: "file-list", sharedFiles });
+        return;
+      }
+
+      // Music sync track relay
       if (msg.type === "track-start") {
-        incomingBuffers.set(msg.meta.id, { meta: msg.meta, chunks: [], received: 0, fromPeer: conn.peer });
+        incomingAudio.set(msg.meta.id, { meta: msg.meta, chunks: [], received: 0, fromPeer: conn.peer });
         ensurePlaylistMeta(msg.meta);
         broadcast({ type: "playlist", playlist }, conn.peer);
         renderQueue();
       } else if (msg.type === "track-chunk") {
-        receiveTrackChunk(msg.id, msg.data);
+        receiveAudioChunk(msg.id, msg.data);
       } else if (msg.type === "track-end") {
-        const track = finalizeIncomingTrack(msg.id);
+        const track = finalizeIncomingAudio(msg.id);
         if (track) {
           const fromPeer = track._fromPeer;
           delete track._fromPeer;
-          toast(`Added "${track.meta.name}" from ${track.meta.uploader}`);
-          // Relay to every other connected listener
+          toast(`Added song "${track.meta.name}"`);
           for (const pid of peers.keys()) {
             if (pid !== fromPeer) queueTrackToPeer(pid, track);
           }
-          if (!playbackState.trackId) {
-            selectTrackHost(track.meta.id, false);
-          }
+          if (!playbackState.trackId) selectTrackHost(track.meta.id, false);
           renderQueue();
         }
       }
@@ -944,8 +1185,10 @@
         members = msg.members || [];
         playlist = msg.playlist || [];
         playbackState = msg.playbackState || playbackState;
+        sharedFiles = msg.sharedFiles || [];
         renderMembers();
         renderQueue();
+        renderSharedFiles();
         applyPlaybackState();
         return;
       }
@@ -959,6 +1202,12 @@
       if (msg.type === "playlist") {
         playlist = msg.playlist || [];
         renderQueue();
+        return;
+      }
+
+      if (msg.type === "file-list") {
+        sharedFiles = msg.sharedFiles || [];
+        renderSharedFiles();
         return;
       }
 
@@ -976,33 +1225,344 @@
 
       if (msg.type === "track-start") {
         if (!tracks.has(msg.meta.id)) {
-          incomingBuffers.set(msg.meta.id, { meta: msg.meta, chunks: [], received: 0 });
+          incomingAudio.set(msg.meta.id, { meta: msg.meta, chunks: [], received: 0 });
           ensurePlaylistMeta(msg.meta);
           renderQueue();
         }
       } else if (msg.type === "track-chunk") {
-        receiveTrackChunk(msg.id, msg.data);
+        receiveAudioChunk(msg.id, msg.data);
       } else if (msg.type === "track-end") {
-        const track = finalizeIncomingTrack(msg.id);
+        const track = finalizeIncomingAudio(msg.id);
         if (track) {
           renderQueue();
-          if (playbackState.trackId === track.meta.id) {
-            applyPlaybackState();
-          }
+          if (playbackState.trackId === track.meta.id) applyPlaybackState();
         }
       }
     }
 
-    // ---------------- AUDIO TRANSFER (P2P CHUNKING) ----------------
+    // ---------------- DIRECT P2P MAX-QUALITY FILE ENGINE ----------------
 
-    function ensurePlaylistMeta(meta) {
-      if (!playlist.some((p) => p.id === meta.id)) {
-        playlist.push(meta);
+    function createThumbnail(file) {
+      return new Promise((resolve) => {
+        if (!file.type.startsWith("image/") || file.size > 30 * 1024 * 1024) return resolve(null);
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          try {
+            const maxDim = 96;
+            const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+            const c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(img.width * scale));
+            c.height = Math.max(1, Math.round(img.height * scale));
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(url);
+            resolve(c.toDataURL("image/jpeg", 0.65));
+          } catch (_) {
+            URL.revokeObjectURL(url);
+            resolve(null);
+          }
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve(null);
+        };
+        img.src = url;
+      });
+    }
+
+    function fileBadgeText(name, mime) {
+      if (mime.startsWith("video/")) return "VID";
+      if (mime.startsWith("image/")) return "IMG";
+      if (mime.startsWith("audio/")) return "AUD";
+      const ext = name.includes(".") ? name.split(".").pop().toUpperCase().slice(0, 4) : "FILE";
+      return ext;
+    }
+
+    async function shareAnyFiles(fileList) {
+      for (const file of fileList) {
+        const id = crypto.randomUUID();
+        localSharedFiles.set(id, file); // Keeps native disk reference, zero RAM used
+        const thumb = await createThumbnail(file);
+        const meta = {
+          id,
+          name: file.name,
+          size: file.size,
+          mime: file.type || "application/octet-stream",
+          senderName: myName,
+          ownerPeerId: peer.id,
+          thumb
+        };
+
+        if (isHost) {
+          sharedFiles.unshift(meta);
+          renderSharedFiles();
+          broadcast({ type: "file-list", sharedFiles });
+        } else if (hostConn && hostConn.open) {
+          hostConn.send({ type: "file-announce", meta });
+        }
+        toast("Ready to download: " + file.name);
       }
     }
 
-    function receiveTrackChunk(id, rawData) {
-      const entry = incomingBuffers.get(id);
+    function createActiveTransferRow(label, fileName, totalSize, onCancel) {
+      el.activeTransfersCard.classList.remove("hidden");
+      const item = document.createElement("div");
+      item.className = "item";
+
+      const meta = document.createElement("div");
+      meta.className = "meta";
+
+      const nameEl = document.createElement("div");
+      nameEl.className = "meta-name";
+      nameEl.textContent = `${label}: ${fileName}`;
+
+      const subEl = document.createElement("div");
+      subEl.className = "meta-sub";
+      subEl.textContent = `Connecting... (${formatBytes(totalSize)})`;
+
+      const bar = document.createElement("div");
+      bar.className = "progress-bar";
+      const fill = document.createElement("div");
+      fill.className = "progress-fill";
+      bar.appendChild(fill);
+
+      meta.append(nameEl, subEl, bar);
+
+      const cancelBtn = document.createElement("button");
+      cancelBtn.className = "secondary";
+      cancelBtn.type = "button";
+      cancelBtn.textContent = "Cancel";
+      cancelBtn.onclick = () => {
+        onCancel();
+        cancelBtn.disabled = true;
+        subEl.textContent = "Cancelled";
+      };
+
+      item.append(meta, cancelBtn);
+      el.activeTransfersList.prepend(item);
+
+      return { subEl, fill, cancelBtn, item };
+    }
+
+    // Sender side: stream file lazily from disk over raw WebRTC channel with bufferedAmountLowThreshold
+    function handleIncomingFilePull(conn) {
+      const fileId = conn.metadata && conn.metadata.fileId;
+      const file = localSharedFiles.get(fileId);
+      if (!file) {
+        conn.on("open", () => conn.close());
+        return;
+      }
+
+      let cancelled = false;
+      const row = createActiveTransferRow("Sending", file.name, file.size, () => {
+        cancelled = true;
+        conn.close();
+      });
+
+      conn.on("close", () => { cancelled = true; });
+
+      conn.on("open", async () => {
+        const dc = conn.dataChannel;
+        const maxMsg = conn.peerConnection && conn.peerConnection.sctp && conn.peerConnection.sctp.maxMessageSize;
+        // 60 KB chunks when SCTP supports >= 64 KB, else universally safe 16 KB baseline
+        const chunkSize = (maxMsg && maxMsg >= 65536) ? 60 * 1024 : 16 * 1024;
+        if (dc) dc.bufferedAmountLowThreshold = FILE_LOW_WATER;
+
+        const waitLow = () => new Promise((resolve) => {
+          if (cancelled || !conn.open || !dc || dc.bufferedAmount <= FILE_LOW_WATER) return resolve();
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            dc.removeEventListener("bufferedamountlow", finish);
+            clearTimeout(timer);
+            resolve();
+          };
+          dc.addEventListener("bufferedamountlow", finish, { once: true });
+          const timer = setTimeout(finish, 100);
+        });
+
+        let offset = 0;
+        const start = performance.now();
+        let lastUi = 0;
+
+        try {
+          while (offset < file.size && !cancelled && conn.open) {
+            if (dc && dc.bufferedAmount > FILE_HIGH_WATER) {
+              await waitLow();
+              if (cancelled || !conn.open) break;
+            }
+            const buf = await file.slice(offset, offset + chunkSize).arrayBuffer();
+            if (cancelled || !conn.open) break;
+            conn.send(buf);
+            offset += buf.byteLength;
+
+            const now = performance.now();
+            if (now - lastUi > 120 || offset >= file.size) {
+              const pct = file.size === 0 ? 100 : Math.min(100, Math.round((offset / file.size) * 100));
+              const speed = formatBytes(offset / Math.max((now - start) / 1000, 0.05)) + "/s";
+              row.fill.style.width = pct + "%";
+              row.subEl.textContent = `${pct}% • ${speed} • ${formatBytes(offset)} / ${formatBytes(file.size)}`;
+              lastUi = now;
+            }
+          }
+
+          if (!cancelled && offset >= file.size) {
+            row.fill.style.width = "100%";
+            row.subEl.textContent = `Sent (${formatBytes(file.size)})`;
+            row.cancelBtn.remove();
+          }
+        } catch (err) {
+          row.subEl.textContent = "Transfer error: " + err.message;
+        }
+      });
+    }
+
+    // Receiver side: pull file directly from owner peer; stream to disk if supported & large
+    async function downloadSharedFile(meta, forceDisk = false) {
+      // Local file shortcut
+      if (meta.ownerPeerId === peer.id && localSharedFiles.has(meta.id)) {
+        const f = localSharedFiles.get(meta.id);
+        const url = URL.createObjectURL(f);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = f.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        return;
+      }
+
+      if (meta.size === 0) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([], { type: meta.mime }));
+        a.download = meta.name;
+        a.click();
+        return;
+      }
+
+      let writable = null;
+      const canDisk = typeof window.showSaveFilePicker === "function";
+      if (canDisk && (forceDisk || meta.size >= DIRECT_DISK_THRESHOLD)) {
+        try {
+          const handle = await window.showSaveFilePicker({ suggestedName: meta.name });
+          writable = await handle.createWritable();
+        } catch (err) {
+          if (err.name === "AbortError") return;
+          writable = null; // Fallback to Blob if picker denied
+        }
+      }
+
+      let cancelled = false;
+      let finished = false;
+      let received = 0;
+      const chunks = [];
+      let writeChain = Promise.resolve();
+      const start = performance.now();
+      let lastUi = 0;
+
+      const dlConn = peer.connect(meta.ownerPeerId, {
+        reliable: true,
+        serialization: "raw",
+        metadata: { kind: "file-pull", fileId: meta.id }
+      });
+
+      const row = createActiveTransferRow(
+        writable ? "Streaming to Disk" : "Downloading",
+        meta.name,
+        meta.size,
+        async () => {
+          cancelled = true;
+          dlConn.close();
+          if (writable) {
+            try { await writable.abort(); } catch (_) {}
+          }
+        }
+      );
+
+      dlConn.on("open", () => {
+        if (dlConn.dataChannel) dlConn.dataChannel.binaryType = "arraybuffer";
+        row.subEl.textContent = `Receiving... 0% (${formatBytes(meta.size)})`;
+      });
+
+      dlConn.on("data", (raw) => {
+        if (cancelled || finished) return;
+        writeChain = writeChain.then(async () => {
+          if (cancelled || finished) return;
+          let bytes;
+          if (raw instanceof ArrayBuffer) {
+            bytes = new Uint8Array(raw);
+          } else if (ArrayBuffer.isView(raw)) {
+            bytes = new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+          } else if (raw instanceof Blob) {
+            bytes = new Uint8Array(await raw.arrayBuffer());
+          } else {
+            return;
+          }
+
+          if (writable) {
+            await writable.write(bytes);
+          } else {
+            chunks.push(bytes);
+          }
+
+          received += bytes.byteLength;
+          const now = performance.now();
+          if (now - lastUi > 120 || received >= meta.size) {
+            const pct = Math.min(100, Math.round((received / meta.size) * 100));
+            const speed = formatBytes(received / Math.max((now - start) / 1000, 0.05)) + "/s";
+            row.fill.style.width = pct + "%";
+            row.subEl.textContent = `${pct}% • ${speed} • ${formatBytes(received)} / ${formatBytes(meta.size)}`;
+            lastUi = now;
+          }
+
+          if (received >= meta.size && !finished) {
+            finished = true;
+            if (writable) {
+              await writable.close();
+              row.subEl.textContent = `Saved to disk (${formatBytes(meta.size)})`;
+              row.cancelBtn.remove();
+              toast("Saved: " + meta.name);
+            } else {
+              const blob = new Blob(chunks, { type: meta.mime });
+              const url = URL.createObjectURL(blob);
+              const saveLink = document.createElement("a");
+              saveLink.href = url;
+              saveLink.download = meta.name;
+              saveLink.textContent = "Save File";
+              saveLink.style.color = "#22d3ee";
+              saveLink.style.fontWeight = "700";
+              saveLink.style.fontSize = "0.84rem";
+              saveLink.style.textDecoration = "none";
+              row.cancelBtn.replaceWith(saveLink);
+              row.subEl.textContent = `Complete (${formatBytes(meta.size)})`;
+              saveLink.click();
+              toast("Downloaded: " + meta.name);
+            }
+            setTimeout(() => dlConn.close(), 150);
+          }
+        });
+      });
+
+      dlConn.on("close", () => {
+        if (!finished && !cancelled) {
+          row.subEl.textContent = "Interrupted — sender closed connection";
+          if (writable) writable.abort().catch(() => {});
+        }
+      });
+
+      dlConn.on("error", (err) => {
+        row.subEl.textContent = "Error: " + err.message;
+      });
+    }
+
+    // ---------------- MUSIC AUDIO TRANSFER ----------------
+
+    function ensurePlaylistMeta(meta) {
+      if (!playlist.some((p) => p.id === meta.id)) playlist.push(meta);
+    }
+
+    function receiveAudioChunk(id, rawData) {
+      const entry = incomingAudio.get(id);
       if (!entry) return;
       const chunk = rawData instanceof ArrayBuffer
         ? new Uint8Array(rawData)
@@ -1016,10 +1576,10 @@
       }
     }
 
-    function finalizeIncomingTrack(id) {
-      const entry = incomingBuffers.get(id);
+    function finalizeIncomingAudio(id) {
+      const entry = incomingAudio.get(id);
       if (!entry) return null;
-      incomingBuffers.delete(id);
+      incomingAudio.delete(id);
 
       const blob = new Blob(entry.chunks, { type: entry.meta.mime || "audio/mpeg" });
       const totalLen = entry.chunks.reduce((acc, c) => acc + c.byteLength, 0);
@@ -1040,66 +1600,62 @@
       return track;
     }
 
-    function waitBuffer(conn) {
+    function waitAudioBuffer(conn) {
       return new Promise((resolve) => {
         const check = () => {
           if (!conn || !conn.open) return resolve();
           const dc = conn.dataChannel;
-          if (!dc || dc.bufferedAmount <= MAX_BUFFERED) return resolve();
+          if (!dc || dc.bufferedAmount <= AUDIO_MAX_BUFFERED) return resolve();
           setTimeout(check, 15);
         };
         check();
       });
     }
 
-    async function sendTrackOverConn(conn, track) {
+    async function sendAudioTrack(conn, track) {
       if (!conn || !conn.open) return;
       conn.send({ type: "track-start", meta: track.meta });
       const buf = track.buffer;
       let offset = 0;
       while (offset < buf.byteLength && conn.open) {
-        await waitBuffer(conn);
-        const slice = buf.slice(offset, offset + CHUNK_SIZE);
+        await waitAudioBuffer(conn);
+        const slice = buf.slice(offset, offset + AUDIO_CHUNK_SIZE);
         conn.send({ type: "track-chunk", id: track.meta.id, data: slice });
         offset += slice.byteLength;
       }
-      if (conn.open) {
-        conn.send({ type: "track-end", id: track.meta.id });
-      }
+      if (conn.open) conn.send({ type: "track-end", id: track.meta.id });
     }
 
     function queueTrackToPeer(peerId, track) {
       const p = peers.get(peerId);
       if (!p) return;
       p.queue.push(track);
-      drainPeerQueue(peerId);
+      drainPeerAudioQueue(peerId);
     }
 
-    async function drainPeerQueue(peerId) {
+    async function drainPeerAudioQueue(peerId) {
       const p = peers.get(peerId);
       if (!p || p.sending) return;
       p.sending = true;
       while (p.queue.length > 0 && p.conn.open) {
-        const track = p.queue.shift();
-        await sendTrackOverConn(p.conn, track);
+        await sendAudioTrack(p.conn, p.queue.shift());
       }
       p.sending = false;
     }
 
-    async function drainListenerQueue() {
-      if (listenerSending || !hostConn || !hostConn.open) return;
-      listenerSending = true;
-      while (listenerSendQueue.length > 0 && hostConn.open) {
-        const track = listenerSendQueue.shift();
-        await sendTrackOverConn(hostConn, track);
+    async function drainListenerAudioQueue() {
+      if (listenerAudioSending || !hostConn || !hostConn.open) return;
+      listenerAudioSending = true;
+      while (listenerAudioQueue.length > 0 && hostConn.open) {
+        await sendAudioTrack(hostConn, listenerAudioQueue.shift());
       }
-      listenerSending = false;
+      listenerAudioSending = false;
     }
 
-    async function handleUploadedFiles(fileList) {
+    async function handleUploadedMusic(fileList) {
       for (const file of fileList) {
         if (!file.type.startsWith("audio/") && !/\.(mp3|wav|m4a|ogg|flac|aac|opus)$/i.test(file.name)) {
-          toast("Skipped non-audio file: " + file.name);
+          toast("Use the Files tab for non-audio files: " + file.name);
           continue;
         }
         const id = crypto.randomUUID();
@@ -1124,14 +1680,12 @@
         if (isHost) {
           broadcast({ type: "playlist", playlist });
           for (const pid of peers.keys()) queueTrackToPeer(pid, track);
-          if (!playbackState.trackId) {
-            selectTrackHost(id, false);
-          }
-          toast("Uploaded: " + meta.name);
+          if (!playbackState.trackId) selectTrackHost(id, false);
+          toast("Queued song: " + meta.name);
         } else if (hostConn && hostConn.open) {
-          listenerSendQueue.push(track);
-          drainListenerQueue();
-          toast("Sending to room: " + meta.name);
+          listenerAudioQueue.push(track);
+          drainListenerAudioQueue();
+          toast("Sending song to room: " + meta.name);
         }
       }
     }
@@ -1162,12 +1716,12 @@
       }
       el.nowTitle.textContent = track.meta.name;
       el.nowSub.textContent = `Uploaded by ${track.meta.uploader} • ${formatBytes(track.meta.size)}`;
+      updateMediaSessionMetadata(track);
       return true;
     }
 
     function broadcastSyncState() {
-      if (!isHost) return;
-      broadcast({ type: "sync-state", playbackState });
+      if (isHost) broadcast({ type: "sync-state", playbackState });
     }
 
     function selectTrackHost(trackId, autoPlay = true) {
@@ -1187,9 +1741,7 @@
     function togglePlayHost() {
       if (!isHost) return;
       if (!playbackState.trackId) {
-        if (playlist.length > 0 && tracks.has(playlist[0].id)) {
-          selectTrackHost(playlist[0].id, true);
-        }
+        if (playlist.length > 0 && tracks.has(playlist[0].id)) selectTrackHost(playlist[0].id, true);
         return;
       }
 
@@ -1228,18 +1780,17 @@
       const idx = playlist.findIndex((p) => p.id === playbackState.trackId);
       const nextIdx = (idx + delta + playlist.length) % playlist.length;
       const next = playlist[nextIdx];
-      if (next && tracks.has(next.id)) {
-        selectTrackHost(next.id, true);
-      }
+      if (next && tracks.has(next.id)) selectTrackHost(next.id, true);
     }
 
     function applyPlaybackState() {
       clearTimeout(scheduledPlayTimer);
       el.audio.playbackRate = 1.0;
+      updateMiniPlayer();
 
       if (!playbackState.trackId) {
         el.nowTitle.textContent = "No track loaded yet";
-        el.nowSub.textContent = "Upload an audio file below to start listening together";
+        el.nowSub.textContent = "Drop audio files below to start listening together";
         el.playPauseBtn.textContent = "Play";
         el.playPauseBtn.disabled = !isHost || playlist.length === 0;
         el.prevBtn.disabled = !isHost || playlist.length < 2;
@@ -1252,7 +1803,7 @@
       if (!tracks.has(playbackState.trackId)) {
         el.audio.pause();
         el.nowTitle.textContent = meta ? meta.name : "Loading track...";
-        el.nowSub.textContent = "Downloading audio from peer — playback will sync automatically";
+        el.nowSub.textContent = "Receiving audio from peer — playback will sync automatically";
         return;
       }
 
@@ -1275,19 +1826,12 @@
       }
 
       const delayMs = playbackState.anchorHostTime - hostNow();
-
       const startNow = () => {
         const target = expectedPosition(playbackState);
-        if (Math.abs(el.audio.currentTime - target) > 0.15) {
-          safeSeek(target);
-        }
+        if (Math.abs(el.audio.currentTime - target) > 0.15) safeSeek(target);
         el.audio.play()
-          .then(() => {
-            el.unlockBanner.classList.add("hidden");
-          })
-          .catch(() => {
-            el.unlockBanner.classList.remove("hidden");
-          });
+          .then(() => el.unlockBanner.classList.add("hidden"))
+          .catch(() => el.unlockBanner.classList.remove("hidden"));
       };
 
       if (delayMs > 25) {
@@ -1308,9 +1852,8 @@
       if (playlist.length === 0) {
         const empty = document.createElement("div");
         empty.style.color = "var(--muted)";
-        empty.style.fontSize = "0.86rem";
-        empty.style.padding = "6px 2px";
-        empty.textContent = "Queue is empty. Drop MP3/WAV files above.";
+        empty.style.fontSize = "0.84rem";
+        empty.textContent = "Queue is empty. Drop songs above to listen together.";
         el.queueList.appendChild(empty);
         return;
       }
@@ -1320,20 +1863,19 @@
         const isActive = playbackState.trackId === item.id;
 
         const row = document.createElement("div");
-        row.className = "queue-item" + (isActive ? " active" : "");
+        row.className = "item" + (isActive ? " active" : "");
 
-        const metaWrap = document.createElement("div");
-        metaWrap.className = "queue-meta";
+        const meta = document.createElement("div");
+        meta.className = "meta";
 
         const name = document.createElement("div");
-        name.className = "queue-name";
+        name.className = "meta-name";
         name.textContent = item.name;
 
-        const info = document.createElement("div");
-        info.className = "queue-info";
-        info.textContent = `${item.uploader} • ${formatBytes(item.size)}${ready ? "" : " • Syncing..."}`;
-
-        metaWrap.append(name, info);
+        const sub = document.createElement("div");
+        sub.className = "meta-sub";
+        sub.textContent = `${item.uploader} • ${formatBytes(item.size)}${ready ? "" : " • Syncing..."}`;
+        meta.append(name, sub);
 
         if (!ready) {
           const bar = document.createElement("div");
@@ -1341,15 +1883,15 @@
           const fill = document.createElement("div");
           fill.className = "progress-fill";
           fill.id = "prog-" + item.id;
-          const inc = incomingBuffers.get(item.id);
+          const inc = incomingAudio.get(item.id);
           if (inc && item.size > 0) {
             fill.style.width = Math.min(100, Math.round((inc.received / item.size) * 100)) + "%";
           }
           bar.appendChild(fill);
-          metaWrap.appendChild(bar);
+          meta.appendChild(bar);
         }
 
-        row.appendChild(metaWrap);
+        row.appendChild(meta);
 
         if (isHost && ready) {
           const btn = document.createElement("button");
@@ -1367,6 +1909,89 @@
         el.playPauseBtn.disabled = playlist.length === 0;
         el.prevBtn.disabled = playlist.length < 2;
         el.nextBtn.disabled = playlist.length < 2;
+      }
+    }
+
+    function renderSharedFiles() {
+      el.filesTabCount.textContent = String(sharedFiles.length);
+      el.filesCountLabel.textContent = `${sharedFiles.length} shared`;
+      el.sharedFilesList.innerHTML = "";
+
+      if (sharedFiles.length === 0) {
+        const empty = document.createElement("div");
+        empty.style.color = "var(--muted)";
+        empty.style.fontSize = "0.84rem";
+        empty.textContent = "No files shared yet. Drop photos, 4K videos, or any file above.";
+        el.sharedFilesList.appendChild(empty);
+        return;
+      }
+
+      const canDisk = typeof window.showSaveFilePicker === "function";
+
+      for (const f of sharedFiles) {
+        const isMine = peer && f.ownerPeerId === peer.id;
+        const row = document.createElement("div");
+        row.className = "item";
+
+        const left = document.createElement("div");
+        left.className = "item-left";
+
+        if (f.thumb) {
+          const img = document.createElement("img");
+          img.className = "thumb";
+          img.src = f.thumb;
+          img.alt = f.name;
+          left.appendChild(img);
+        } else {
+          const badge = document.createElement("div");
+          badge.className = "thumb";
+          badge.textContent = fileBadgeText(f.name, f.mime || "");
+          left.appendChild(badge);
+        }
+
+        const meta = document.createElement("div");
+        meta.className = "meta";
+        const name = document.createElement("div");
+        name.className = "meta-name";
+        name.textContent = f.name;
+        const sub = document.createElement("div");
+        sub.className = "meta-sub";
+        sub.textContent = `${isMine ? "You" : f.senderName} • ${formatBytes(f.size)} • Original Quality`;
+        meta.append(name, sub);
+
+        left.appendChild(meta);
+        row.appendChild(left);
+
+        const actions = document.createElement("div");
+        actions.className = "row";
+
+        if (isMine) {
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "secondary";
+          rmBtn.textContent = "Remove";
+          rmBtn.onclick = () => {
+            localSharedFiles.delete(f.id);
+            if (isHost) {
+              sharedFiles = sharedFiles.filter((x) => x.id !== f.id);
+              renderSharedFiles();
+              broadcast({ type: "file-list", sharedFiles });
+            } else if (hostConn && hostConn.open) {
+              hostConn.send({ type: "file-remove", fileId: f.id });
+            }
+          };
+          actions.appendChild(rmBtn);
+        } else {
+          const dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "cyan";
+          dlBtn.textContent = (canDisk && f.size >= DIRECT_DISK_THRESHOLD) ? "Stream to Disk" : "Download";
+          dlBtn.onclick = () => downloadSharedFile(f, false);
+          actions.appendChild(dlBtn);
+        }
+
+        row.appendChild(actions);
+        el.sharedFilesList.appendChild(row);
       }
     }
 
@@ -1396,7 +2021,7 @@
 
     function addChatSystem(text) {
       const box = document.createElement("div");
-      box.style.fontSize = "0.78rem";
+      box.style.fontSize = "0.76rem";
       box.style.color = "var(--muted)";
       box.style.textAlign = "center";
       box.textContent = text;
@@ -1416,13 +2041,18 @@
       }
     }
 
-    // ---------------- UI EVENTS ----------------
+    // ---------------- UI & BROWSER EVENTS ----------------
 
     el.createBtn.onclick = startHost;
     el.joinBtn.onclick = () => joinRoom(el.joinCodeInput.value);
     el.joinCodeInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") joinRoom(el.joinCodeInput.value);
     });
+
+    el.wakeLockBtn.onclick = () => applyWakeLock(!wantWakeLock);
+    el.tabMusicBtn.onclick = () => switchTab("music");
+    el.tabFilesBtn.onclick = () => switchTab("files");
+    el.miniActionBtn.onclick = () => switchTab("music");
 
     el.copyCodeBtn.onclick = () => {
       navigator.clipboard.writeText(roomCode);
@@ -1450,9 +2080,7 @@
       applyPlaybackState();
     };
 
-    el.volumeBar.oninput = () => {
-      el.audio.volume = parseFloat(el.volumeBar.value);
-    };
+    el.volumeBar.oninput = () => { el.audio.volume = parseFloat(el.volumeBar.value); };
 
     el.seekBar.addEventListener("input", () => {
       isSeekingUI = true;
@@ -1464,12 +2092,23 @@
       seekHost(parseFloat(el.seekBar.value));
     });
 
+    el.audio.addEventListener("play", () => {
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+      updateMediaSessionPosition();
+    });
+
+    el.audio.addEventListener("pause", () => {
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+      updateMediaSessionPosition();
+    });
+
     el.audio.addEventListener("timeupdate", () => {
       if (!isSeekingUI && isFinite(el.audio.duration)) {
         el.seekBar.max = el.audio.duration;
         el.seekBar.value = el.audio.currentTime;
         el.curTime.textContent = formatTime(el.audio.currentTime);
         el.durTime.textContent = formatTime(el.audio.duration);
+        updateMediaSessionPosition();
       }
     });
 
@@ -1477,6 +2116,7 @@
       if (isFinite(el.audio.duration)) {
         el.seekBar.max = el.audio.duration;
         el.durTime.textContent = formatTime(el.audio.duration);
+        updateMediaSessionPosition();
       }
     });
 
@@ -1493,29 +2133,44 @@
       }
     });
 
-    el.dropzone.onclick = () => el.fileInput.click();
-    el.fileInput.onchange = (e) => {
-      handleUploadedFiles(e.target.files);
-      el.fileInput.value = "";
-    };
+    // Re-sync & re-acquire Wake Lock whenever returning from background/lock screen
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        if (wantWakeLock) applyWakeLock(true);
+        if (!isHost && hostConn && hostConn.open) {
+          hostConn.send({ type: "ping", t0: Date.now() });
+          if (playbackState.isPlaying) applyPlaybackState();
+        }
+      }
+    });
 
-    el.dropzone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      el.dropzone.classList.add("dragover");
-    });
-    el.dropzone.addEventListener("dragleave", () => el.dropzone.classList.remove("dragover"));
-    el.dropzone.addEventListener("drop", (e) => {
-      e.preventDefault();
-      el.dropzone.classList.remove("dragover");
-      handleUploadedFiles(e.dataTransfer.files);
-    });
+    // Dropzones
+    function wireDropzone(zone, input, handler) {
+      zone.onclick = () => input.click();
+      input.onchange = (e) => {
+        handler(e.target.files);
+        input.value = "";
+      };
+      zone.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        zone.classList.add("dragover");
+      });
+      zone.addEventListener("dragleave", () => zone.classList.remove("dragover"));
+      zone.addEventListener("drop", (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+        handler(e.dataTransfer.files);
+      });
+    }
+
+    wireDropzone(el.musicDropzone, el.musicFileInput, handleUploadedMusic);
+    wireDropzone(el.fileDropzone, el.anyFileInput, shareAnyFiles);
 
     el.sendChatBtn.onclick = sendChat;
     el.chatInput.addEventListener("keydown", (e) => {
       if (e.key === "Enter") sendChat();
     });
 
-    // Pre-fill room code if opened via ?room=XXXXXX (user still taps Join so mobile audio unlocks)
     const inviteCode = new URLSearchParams(window.location.search).get("room");
     if (inviteCode && inviteCode.trim().length === 6) {
       el.joinCodeInput.value = inviteCode.trim().toUpperCase();
